@@ -35,8 +35,10 @@ Design clean, scalable, exploit-resistant Roblox systems using **`--!strict` Lua
    - `RemoteEvent`: Reliable gameplay state (attack request, purchase, inventory update, quest progress).
    - `UnreliableRemoteEvent`: High-frequency or purely cosmetic signals (VFX bursts, footstep sounds, custom movement replication, camera shake) where dropping a stale packet is better than stalling TCP.
    - `RemoteFunction`: Avoid `InvokeClient` on the server (an exploiter can yield forever and hang the server thread).
-5. **Memory-Leak-Free Cleanup (Maid / Trove Pattern):**
-   - Track every `RBXScriptConnection`, spawned `thread`, and temporary `Instance` tied to a Player or Character, and clean them up on `Players.PlayerRemoving` / `Humanoid.Died` / `Instance.Destroying`.
+5. **Bulletproof Session Cleanup (Trove + Active-Tween Cancel + `Humanoid.Died`):**
+   - Track every `RBXScriptConnection`, active `Tween`, spawned `thread`, and temporary `Instance` (including session-owned `ColorCorrectionEffect` / `BloomEffect`) inside a per-session `Trove` / `cleanup()` function.
+   - On completion, `Players.PlayerRemoving`, or **`Humanoid.Died`**: cancel all active `Tween`s (`pcall(function() tw:Cancel() end)`) BEFORE restoring `CameraType = Enum.CameraType.Custom`, `CameraSubject = hum`, `FieldOfView`, and `Lighting`/`Atmosphere`, then destroy temporary post-processing effects so the screen NEVER freezes or stays tinted.
+   - **Modular Split Rule:** Keep each skill/system modular (`Orchestrator` + per-Act or per-Subsystem `--!strict` `ModuleScript`s under `~250–350` lines each) instead of 900-line monoliths.
 
 ---
 

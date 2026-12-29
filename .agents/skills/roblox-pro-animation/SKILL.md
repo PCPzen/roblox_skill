@@ -40,9 +40,11 @@ Author fluid, weighty, anime/AAA-grade animations in Roblox Studio by combining 
 5. **Movie Cutscene Camera & Letterbox Director:**
    - Pair dramatic ultimates with **Movie Letterbox Bars** (`ScreenGui`, `IgnoreGuiInset = true`, top/bottom `11%` black frames tweened in/out) and a **4-Cut Scriptable Camera** (`Cut 1: Low-Angle Close-Up FOV 48–54` → `Cut 2: Pull-Back Orbit` → `Cut 3: Elevated Over-The-Shoulder Tactical Aim` → `Cut 4: Wide Detonation FOV 82–88`, scaling `distBack` proportionally to blast radius, e.g. `175` studs for a `270`-stud shockwave).
    - Always guard `Camera.CameraType` with a guaranteed `restoreCamera()` cleanup on completion AND `Humanoid.Died`.
-6. **High-Levitation Aerial Cutscene Pattern & `KeyframeMarker` Sync:**
+6. **High-Levitation Aerial Cutscene Pattern, Tool Compatibility & `KeyframeMarker` Sync:**
    - For flight skills, anchor `HumanoidRootPart` during the cutscene (`+20–30 studs`, sine hover `math.sin(t * 2.6) * 0.75`) and always restore `hrp.Anchored = false` on completion or death.
-   - Attach named `KeyframeMarker`s (`SunIgnite`, `SunFullSize`, `ThrowRelease`, `LevitateStart`, `HitStart`, `HitEnd`, `VFX_Burst`) so `roblox-combat-and-hitboxes` and `roblox-map-and-vfx` sync frame-accurately via `track:GetMarkerReachedSignal(name)`.
+   - **Equippable `Tool` Override:** When animating skills triggered by an equippable `StarterPack` `Tool`, set `track.Priority = Enum.AnimationPriority.Action4` so the cast/sword-plant pose cleanly overrides Roblox's default `ToolNone` right-arm hold pose!
+   - **Lower-Center Player Framing:** Keep the character's stance readable from behind (`16–22 studs` low-angle) so the player anchors the scale of massive sky VFX.
+   - Attach named `KeyframeMarker`s (`SwordPlant`, `SunIgnite`, `SunFullSize`, `ThrowRelease`, `LevitateStart`, `HitStart`, `HitEnd`, `VFX_Burst`) so `roblox-combat-and-hitboxes`, `roblox-sfx-and-audio`, and `roblox-map-and-vfx` sync frame-accurately via `track:GetMarkerReachedSignal(name)`.
 
 ---
 

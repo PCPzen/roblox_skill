@@ -34,6 +34,10 @@ Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-stud
   - Low-Poly 3D assets (Blender): `roblox-lowpoly-blender`
   - Procedural maps & 5-layer Hybrid VFX: `roblox-map-and-vfx`
   - R15/R6 KeyframeSequence & Eclipse Animator: `roblox-pro-animation`
+  - Cutscenes, camera framing & impact frames: `roblox-cinematics-and-camera`
+  - 3-layer anime SFX & spatial audio: `roblox-sfx-and-audio`
+  - Equippable Tools, Grip math & ability hotbars: `roblox-ability-and-tool-system`
+  - Eye-comfort exposure, Bloom & Domain skies: `roblox-lighting-and-atmosphere`
   - Hitboxes, knockback, hitstop & skill sync: `roblox-combat-and-hitboxes`
   - Client-Server security, `--!strict` Luau & remotes: `roblox-architecture-and-netcode`
   - Responsive UI/HUD & multi-device checks: `roblox-ui-and-hud`
@@ -47,12 +51,15 @@ Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-stud
   - Before calling `insert_asset` on an inventory result whose `creatorId` differs from `context.creatorId`, ask the user for explicit consent.
   - Always insert untrusted Creator Store models into `Workspace._VFX_Staging` (or a temporary staging folder) via `parentPath="game.Workspace._VFX_Staging"` and **immediately destroy all `LuaSourceContainer` descendants** (`Script`, `LocalScript`, untrusted `ModuleScript`) before moving visual instances into production folders.
 
-## 5. Mandatory Self-Verification Loop & ContentId Audit
+## 5. Mandatory Self-Verification Loop, Hotkey Audit & ContentId Gate
 After running Luau builders, editing scripts, or assembling maps/VFX/UI/animations:
-1. **Console & ContentId Audit Gate:** Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors AND **zero** `ContentId ... failed due to: Asset type does not match requested type` (raw Decal IDs) or `Requester does not have permission for Asset` (private Store meshes). Immediately remove or replace any failing asset ID before finishing.
-2. **Particle Calibration Wait:** Before capturing a live VFX preview with `ParticleEmitter`s, yield `task.wait(0.8)` so volumetric particles populate and reveal any dark-smoke over-occlusion or brightness issues.
-3. Visually inspect the result:
-   - Static maps, models, placement, lighting, VFX previews: `screen_capture` (`Roblox_Studio`).
+1. **Pre-Bind Hotkey Conflict Audit:** Before binding any `Enum.KeyCode` (`Q`, `E`, `R`, `F`, etc.), run `script_grep` on `StarterPlayerScripts` to verify no existing skill uses that key — or prefer an equippable `StarterPack` `Tool` (`tool.Activated`) to eliminate hotkey collisions completely.
+2. **Console & ContentId Audit Gate:** Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors AND **zero** `ContentId ... failed due to: Asset type does not match requested type` (raw Decal IDs) or `Requester does not have permission for Asset` (private Store meshes). Immediately remove or replace any failing asset ID before finishing.
+3. **Edit-Mode `require()` Cache & Particle Calibration Wait:**
+   - When re-testing an edited `ModuleScript` in Edit mode via `execute_luau`, clone it to a temporary sibling before calling `require()` (and destroy the clone afterward) so Studio's `require()` cache never serves stale code.
+   - Before calling `screen_capture` on live `ParticleEmitter`s, explicitly aim `workspace.CurrentCamera.CFrame` at the target AND yield `task.wait(1.0–1.4)` so Studio simulates and renders all volumetric particles cleanly.
+4. **Multi-Scene Visual Inspection (Capture → Analyze → Calibrate):**
+   - Static maps, models, lighting, and **every distinct Act/Scene** of multi-beat VFX: `screen_capture` (`Roblox_Studio`) staged cleanly away from unrelated background previews.
    - Animations, combat hitstop, or layered VFX in motion: `capture_video` (`roblox-studio`, `action="record"` or `"storyboard"`).
    - UI across screen sizes: `capture_device_matrix` (`roblox-studio`).
-4. Never claim a Studio change is complete without verifying both console output and visual state.
+5. Never claim a Studio change is complete without verifying both console output and visual state.

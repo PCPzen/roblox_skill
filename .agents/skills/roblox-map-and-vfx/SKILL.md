@@ -39,14 +39,25 @@ Create structured, undo-safe, high-FPS Roblox maps via Luau and craft multi-dime
 
 ---
 
-## Part 2: AAA Anime VFX Architecture (5 Layers × 5 Beats × 70/20/10 Contrast)
+## Part 2: AAA Anime VFX Architecture (v4 — Eye-Comfort 70/20/10, Negative Squash, BulkMoveTo & Beam Axis Laws)
 
-### 1. Anime Value Contrast Law (70/20/10 Rule — Never Make Flat Glow-Blobs!)
-If every layer is `Neon` + `LightEmission = 1`, explosions wash out into a flat white-colored blob. Always enforce contrast:
-- **Zero Opaque Neon Primitives Rule:** **Never** use opaque `PartType.Ball` or `PartType.Cylinder` (`Material = Neon`) for explosion cores, smoke domes, or Wilson condensation clouds — they read as flat plastic marshmallows. Always use **Volumetric Flipbook Emitters + Translucent 3D Cloud Meshes (`Transparency >= 0.35`)** and feathery vapor ring emitters (`smoke_main.dds`).
-- **10% Blinding Core:** Pure white hot center (`LightEmission = 1`, `ZOffset = +2..+3`).
-- **30% Saturated Accent Energy:** Cyan/Red/Gold plasma (`Neon` / `ForceField`, `ZOffset = 0..+1`).
-- **60% Dark Silhouette Contrast & Smoke Over-Occlusion Guardrail:** Dark storm-colored rolling ground shockwave lip (`ZOffset = -1`, `LightInfluence = 0.85–0.95`) + temporary blood-crimson/storm `Atmosphere` (`Haze = 6.5`, `Density = 0.44`) & `ColorCorrectionEffect` darkening. **Guardrail:** Keep foreground dark ground-lip smoke low and semi-transparent (`Size = 12–28`, `Squash = 0.55`, `Transparency = 0.35–0.48`, `Acceleration.Y <= 2`) so it sculpts silhouette contrast without swallowing the blinding fire front behind it!
+### 1. Anime Value Contrast & Eye-Comfort Exposure Ceiling (Never Blow Out the Screen!)
+If every layer is `Neon` + `LightEmission = 1` + high `Bloom`, explosions and domains wash out into an eye-straining white blob. Always enforce contrast AND eye comfort:
+- **Eye-Comfort Exposure Ceiling:** Cap sustained `BloomEffect.Intensity <= 0.45–0.75` (brief impact flash `<= 1.2` for `<0.15s` only), cap `PointLight.Brightness <= 4–8` (never `16–20`!), and keep boiling plasma `LightEmission <= 0.65` so rich oranges, magentas, and cyans pop cleanly without blinding the player.
+- **Zero Opaque Neon Primitives & Zero "Spiky Fence" Geometry:** **Never** use opaque `PartType.Ball` / `Cylinder` (`Neon`/`ForceField`) for explosion cores, Wilson clouds, or flat star-burst meshes (`NukeWaveMesh`) for organic smoke lips. For multi-blade wings/dragons, angle blades **tangentially in 3 overlapping swept feather tiers** backed by a subtle translucent `ForceField` core (never perpendicular like a picket fence!).
+- **10% Blinding Core / 30% Saturated Accent / 60% Dark Silhouette Contrast:** Frame bright energy with dark storm-colored rolling ground smoke (`ZOffset = -1`, `LightInfluence = 0.85–0.95`, `Transparency = 0.28–0.45`, `Acceleration.Y <= 2`) and temporary dark `Atmosphere` (`ClockTime = 0` or Blood-Crimson `Haze = 6.5`).
+
+### 2. Critical Roblox VFX Engine Laws (Hard-Won v4 Rules!)
+- **Negative `ParticleEmitter.Squash` Sign Law:**
+  - **`Squash < 0` (`-0.60` to `-0.82`)** flattens particles **HORIZONTALLY** (wide pancake) — mandatory for **Wilson Condensation Clouds**, **rolling ground shockwave lips**, **horizon fire strips**, and **black-hole accretion discs**!
+  - **`Squash > 0` (`+0.50` to `+0.80`)** stretches particles **VERTICALLY** — use ONLY for high-speed `VelocityParallel` sparks and rising vertical streaks!
+- **Per-Node `BasePart` Frustum-Culling Rule:** Never pack 50–100 `Attachment`s inside one tiny `2×2×2` `Part` (Roblox frustum-culls or throttles distant child emitters). Spawn **per-node anchored `BasePart`s** at actual ring/dome positions.
+- **60-FPS `workspace:BulkMoveTo` for Swarms & Galaxies:** For 100–360 animated objects (sword armies, 3D dragons, spiral galaxies), prefer **1 single-`MeshPart` per object** (or tiny glowing star orbs) and move the entire array in **one `workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)` call per frame** (`<0.15ms`, zero particle budget throttling!).
+- **`Beam` Curve Axis (`Attachment.Orientation`) Law:** `Beam.CurveSize0/1` curves along **`Attachment.Axis` (default `+X`)**, NOT perpendicular to the endpoints! When endpoints are separated along `X`:
+  - Set `a0.Orientation = a1.Orientation = Vector3.new(0, 0, 90)` for **vertical `Y` arches** (e.g., Interstellar Gargantua Einstein Lensing).
+  - Set `a0.Orientation = a1.Orientation = Vector3.new(0, -90, 0)` for **horizontal `Z` rings** (Accretion Discs).
+  - Always taper `Beam.Transparency` to **`1` at `0.0` and `1.0`** so beam ends never show hard rectangular cutoffs!
+- **Single-`MeshPart` Orientation Audit:** Before animating a Creator Store `MeshPart` (e.g., sword), inspect its `Size` and `Tip`/`Grip` attachments (`-Z` tip means `CFrame.lookAt(pos, target)` aims the tip directly at `target`!). Clear `SurfaceAppearance`/`TextureID` only when dynamic Neon color-shifting is needed.
 
 ### 2. The 5 Complementary Visual Layers
 1. **Core / Impact Flash:** Short lifetime (`0.08–0.22s`), `LightEmission = 1`, `ZOffset = +2..+3`.
