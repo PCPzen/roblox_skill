@@ -149,3 +149,54 @@ local function playLocalKeyframeSequence(
 	return track
 end
 ```
+
+
+---
+
+## 4. Movie Cutscene Letterbox & Safe Scriptable Camera Helper (v3)
+
+```lua
+--!strict
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local function setMovieLetterbox(enabled: boolean)
+	local lp = Players.LocalPlayer
+	local pg = lp and lp:FindFirstChild("PlayerGui")
+	if not pg then return end
+
+	local gui = pg:FindFirstChild("AnimeCutsceneLetterbox") :: ScreenGui?
+	if not gui then
+		gui = Instance.new("ScreenGui")
+		gui.Name = "AnimeCutsceneLetterbox"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 50
+		gui.Parent = pg
+
+		for _, spec in ipairs({
+			{ name = "TopBar", yOff = -0.12 },
+			{ name = "BottomBar", yOff = 1.01 },
+		}) do
+			local bar = Instance.new("Frame")
+			bar.Name = spec.name
+			bar.BackgroundColor3 = Color3.new(0, 0, 0)
+			bar.BorderSizePixel = 0
+			bar.Size = UDim2.new(1, 0, 0.11, 0)
+			bar.Position = UDim2.new(0, 0, spec.yOff, 0)
+			bar.Parent = gui
+		end
+	end
+
+	local topBar = gui:FindFirstChild("TopBar") :: Frame
+	local botBar = gui:FindFirstChild("BottomBar") :: Frame
+	local ti = TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+	if enabled then
+		TweenService:Create(topBar, ti, { Position = UDim2.new(0, 0, 0, 0) }):Play()
+		TweenService:Create(botBar, ti, { Position = UDim2.new(0, 0, 0.89, 0) }):Play()
+	else
+		TweenService:Create(topBar, ti, { Position = UDim2.new(0, 0, -0.12, 0) }):Play()
+		TweenService:Create(botBar, ti, { Position = UDim2.new(0, 0, 1.01, 0) }):Play()
+	end
+end
+```

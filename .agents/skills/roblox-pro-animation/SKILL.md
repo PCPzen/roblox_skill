@@ -20,26 +20,29 @@ Author fluid, weighty, anime/AAA-grade animations in Roblox Studio by combining 
 
 ## Core Quality Rules (Zero "Robotic Arm" Syndrome)
 
-1. **Full-Body Engagement (Never Animate Arms Alone):**
-   - **R15:** Engage the full spine chain (`LowerTorso` dip/rise + hip twist → `UpperTorso` counter-twist/lean → `Head` tracking) and leg weight shift (`UpperLeg`, `LowerLeg`, `Foot`).
+1. **Ban Direct `Motor6D.C0` Tweening (Critical Rig Compatibility Rule!):**
+   - **Never** animate character skills by tweening `RightShoulder.C0` / `LeftShoulder.C0` directly — modern R15 rigs throw `property named 'C0' on object 'RightShoulder' is read only` and abort the entire skill.
+   - Always author a `KeyframeSequence` and play it via `KeyframeSequenceProvider:RegisterKeyframeSequence(kfs)` + `Humanoid.Animator:LoadAnimation(anim)`.
+2. **Full-15-Joint Engagement (Never Animate Upper Body Alone):**
+   - **R15 (All 15 Joints):** Engage grounded leg weight transfer (`Left/RightUpperLeg`, `LowerLeg`, `Foot`), deep hip dip & `50–70°` spine coil (`LowerTorso` + `UpperTorso`), **Head Counter-Rotation Lock** (counter-rotate `Head` so eyes stay locked dead-ahead on the target during torso twists), overlapping arm/forearm/hand timing, and **opposite-arm momentum counterbalance**.
    - **R6:** Engage `HumanoidRootPart` → `Torso` tilt/twist + `Head` tracking + `Left Leg` / `Right Leg` stance shift alongside `Left Arm` / `Right Arm`.
-2. **Valid `Enum.PoseEasingStyle` Curves (Critical API Rule!):**
+3. **Valid `Enum.PoseEasingStyle` Curves (Critical API Rule!):**
    - **Never** leave `Pose.EasingStyle` as `Linear` for organic motion.
    - **Never** pass `Enum.PoseEasingStyle.Exponential` or `Enum.PoseEasingStyle.Back` — those belong to `Enum.EasingStyle` (`TweenService`) and will throw a runtime error on `Pose`!
    - Valid `Enum.PoseEasingStyle` values: **`Cubic`**, **`CubicV2`**, **`Elastic`**, **`Bounce`**, **`Constant`**, **`Linear`**.
-   - Use **`Cubic` + `InOut`** for smooth wind-ups, levitation hovers, idles, and recoveries.
-   - Use **`CubicV2` + `Out` / `In`** for explosive anime snaps (punches, slashes, overhead raises) and sharp anticipation coils.
-   - Use **`Elastic` + `Out`** sparingly for stylized overshoot.
-3. **Anticipation → Action → Impact Hold (Hitstop) → Follow-Through:**
-   - **Anticipation (`0.12–0.35s`):** Coil opposite to the attack direction (dip `LowerTorso`/`Torso`, pull shoulders back). For dramatic anime ultimates, give creation phases `3.5–4.5s` of deliberate pacing rather than rushing in `<2s`.
-   - **Snappy Action (`0.06–0.14s`):** Fast transition into the peak silhouette (`CubicV2 + Out`).
-   - **Impact Hold / Micro-Tremble (`0.08–0.20s`):** Hold the apex pose with `±1.5°` power tremble so the eye reads the silhouette clearly.
-   - **Overlapping Follow-Through:** Offset secondary joints (`LowerArm`, `Hand`, `Head`) by `0.03–0.06s` after the torso reaches its peak.
-4. **High-Levitation Aerial Cutscene Pattern:**
-   - For god-tier/anime flight skills, anchor `HumanoidRootPart` (`hrp.Anchored = true`) during the cutscene & aerial aim phase to lift smoothly `+20–30 studs` with a gentle sine hover bob (`math.sin(t * 2.6) * 0.75`), pose one knee bent and one leg trailing downward, and pair with a wide camera pan (`camRadius = orbDiameter * 1.6 + 6`) so both the character and any overhead VFX fit in frame. Always restore `hrp.Anchored = false` on completion or death.
-5. **Loop Continuity & `KeyframeMarker` Sync:**
-   - For looping animations (`Idle`, `Walk`, `Run`, `AimHold`), set `kfs.Loop = true` with identical `t = 0` and `t = duration` poses.
-   - Attach named `KeyframeMarker`s (`LevitateStart`, `KarmaFlare`, `ChargeStart`, `MaxExpand`, `Release`, `HitStart`, `HitEnd`, `VFX_Burst`) so `roblox-combat-and-hitboxes` and `roblox-map-and-vfx` sync frame-accurately via `track:GetMarkerReachedSignal(name)`.
+   - Use **`Cubic` + `InOut`** for slow majestic wind-ups, living breathing aim loops, idles, and recoveries.
+   - Use **`CubicV2` + `Out` / `In`** for explosive anime snaps (punches, slashes, heavy throws) and sharp anticipation coils.
+4. **Cinematic Pacing Benchmarks (Never Rush Ultimates!):**
+   - **Ultimate Summon / Awakening:** `3.5 – 4.5s` (deliberate, heavy, regal pacing — never rush in `<2s`).
+   - **Living Aim / Charge Loop:** `2.0 – 2.5s` (`Loop = true`, breathing `UpperTorso` rise/fall + subtle shoulder/off-hand sway so the caster never looks frozen).
+   - **Heavy Throw / Finisher:** `1.5 – 2.0s` (`0.5–0.65s` deep anticipation wind-up → snappy `CubicV2 + Out` release → `0.7–0.9s` weighty follow-through & proud recovery).
+   - **Impact Hold / Micro-Tremble (`0.08–0.20s`):** Hold apex pose with `±1.5°` power tremble for silhouette clarity.
+5. **Movie Cutscene Camera & Letterbox Director:**
+   - Pair dramatic ultimates with **Movie Letterbox Bars** (`ScreenGui`, `IgnoreGuiInset = true`, top/bottom `11%` black frames tweened in/out) and a **4-Cut Scriptable Camera** (`Cut 1: Low-Angle Close-Up FOV 48–54` → `Cut 2: Pull-Back Orbit` → `Cut 3: Elevated Over-The-Shoulder Tactical Aim` → `Cut 4: Wide Detonation FOV 82–88`, scaling `distBack` proportionally to blast radius, e.g. `175` studs for a `270`-stud shockwave).
+   - Always guard `Camera.CameraType` with a guaranteed `restoreCamera()` cleanup on completion AND `Humanoid.Died`.
+6. **High-Levitation Aerial Cutscene Pattern & `KeyframeMarker` Sync:**
+   - For flight skills, anchor `HumanoidRootPart` during the cutscene (`+20–30 studs`, sine hover `math.sin(t * 2.6) * 0.75`) and always restore `hrp.Anchored = false` on completion or death.
+   - Attach named `KeyframeMarker`s (`SunIgnite`, `SunFullSize`, `ThrowRelease`, `LevitateStart`, `HitStart`, `HitEnd`, `VFX_Burst`) so `roblox-combat-and-hitboxes` and `roblox-map-and-vfx` sync frame-accurately via `track:GetMarkerReachedSignal(name)`.
 
 ---
 

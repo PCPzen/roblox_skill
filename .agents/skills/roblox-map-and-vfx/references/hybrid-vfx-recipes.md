@@ -328,3 +328,111 @@ local function spawnSkyLightningBolt(targetPos: Vector3, glowColor: Color3)
 	end)
 end
 ```
+
+
+---
+
+## 10. Wide-Area 16-Point Traveling Radial Shockwave Ring (v3 Volumetric Standard)
+
+Avoid scaling a single flat mesh for wide-area explosions (`>150` studs). Physically move 16 radial emitter nodes outward in `RunService.Heartbeat`, pairing a bright fire front (`ZOffset = +3`) with a low, horizontally squashed dark-crimson silhouette lip (`Squash = 0.55`, `Size = 12–28`, `Transparency = 0.35–0.48`):
+
+```lua
+--!strict
+local RunService = game:GetService("RunService")
+
+local function spawnTravelingShockwaveRing(
+	impactPos: Vector3,
+	whiteFireTemplate: ParticleEmitter,
+	darkLipTemplate: ParticleEmitter,
+	startRadius: number,
+	endRadius: number,
+	duration: number,
+	parent: Instance
+)
+	local nodes: { { part: BasePart, ang: number, fireEm: ParticleEmitter, darkEm: ParticleEmitter } } = {}
+	for i = 0, 15 do
+		local ang = (i / 16) * math.pi * 2
+		local np = Instance.new("Part")
+		np.Size = Vector3.new(2, 2, 2)
+		np.Transparency = 1
+		np.Anchored = true; np.CanCollide = false; np.CanTouch = false; np.CanQuery = false; np.CastShadow = false
+		np.CFrame = CFrame.new(impactPos + Vector3.new(math.cos(ang) * startRadius, 4, math.sin(ang) * startRadius))
+		np.Parent = parent
+
+		local fEm = whiteFireTemplate:Clone()
+		fEm.ZOffset = 3
+		fEm.Rate = 20
+		fEm.Parent = np
+
+		local outerAtt = Instance.new("Attachment")
+		outerAtt.Position = Vector3.new(math.cos(ang) * 14, -2, math.sin(ang) * 14)
+		outerAtt.Parent = np
+		local dEm = darkLipTemplate:Clone()
+		dEm.ZOffset = -1
+		dEm.Squash = NumberSequence.new(0.55)
+		dEm.Rate = 10
+		dEm.Parent = outerAtt
+
+		table.insert(nodes, { part = np, ang = ang, fireEm = fEm, darkEm = dEm })
+	end
+
+	local t = 0
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function(dt)
+		t += dt
+		if t > duration or not parent.Parent then
+			conn:Disconnect()
+			for _, n in ipairs(nodes) do
+				n.fireEm.Rate = 0
+				n.darkEm.Rate = 0
+			end
+			return
+		end
+		local prog = 1 - (1 - math.clamp(t / duration, 0, 1)) ^ 3
+		local r = startRadius + (endRadius - startRadius) * prog
+		local h = 4 + 14 * math.sin(prog * math.pi)
+		for _, n in ipairs(nodes) do
+			n.part.CFrame = CFrame.new(impactPos + Vector3.new(math.cos(n.ang) * r, h, math.sin(n.ang) * r))
+		end
+	end)
+end
+```
+
+---
+
+## 11. 3-Tier Feathery Vapor Wilson Cloud Rings (Zero Opaque Neon Balls)
+
+```lua
+--!strict
+local TweenService = game:GetService("TweenService")
+
+local function spawnWilsonVaporRings(impactPos: Vector3, vaporTemplate: ParticleEmitter, parent: Instance)
+	local tiers = {
+		{ y = 48, r = 74, count = 14, delay = 0.08 },
+		{ y = 76, r = 50, count = 12, delay = 0.20 },
+		{ y = 100, r = 28, count = 10, delay = 0.32 },
+	}
+	for _, tier in ipairs(tiers) do
+		task.delay(tier.delay, function()
+			if not parent.Parent then return end
+			local hub = Instance.new("Part")
+			hub.Size = Vector3.new(1, 1, 1); hub.Transparency = 1
+			hub.Anchored = true; hub.CanCollide = false; hub.CanQuery = false
+			hub.CFrame = CFrame.new(impactPos + Vector3.new(0, tier.y, 0))
+			hub.Parent = parent
+			for j = 0, tier.count - 1 do
+				local ang = (j / tier.count) * math.pi * 2
+				local att = Instance.new("Attachment")
+				att.Position = Vector3.new(math.cos(ang) * tier.r, 0, math.sin(ang) * tier.r)
+				att.Parent = hub
+				local em = vaporTemplate:Clone()
+				em.Parent = att
+				em:Emit(5)
+			end
+			TweenService:Create(hub, TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = CFrame.new(impactPos + Vector3.new(0, tier.y + 20, 0)),
+			}):Play()
+		end)
+	end
+end
+```

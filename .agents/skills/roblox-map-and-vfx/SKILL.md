@@ -43,15 +43,18 @@ Create structured, undo-safe, high-FPS Roblox maps via Luau and craft multi-dime
 
 ### 1. Anime Value Contrast Law (70/20/10 Rule — Never Make Flat Glow-Blobs!)
 If every layer is `Neon` + `LightEmission = 1`, explosions wash out into a flat white-colored blob. Always enforce contrast:
-- **10% Blinding Core:** Pure white hot center (`LightEmission = 1`, `ZOffset = +2`).
+- **Zero Opaque Neon Primitives Rule:** **Never** use opaque `PartType.Ball` or `PartType.Cylinder` (`Material = Neon`) for explosion cores, smoke domes, or Wilson condensation clouds — they read as flat plastic marshmallows. Always use **Volumetric Flipbook Emitters + Translucent 3D Cloud Meshes (`Transparency >= 0.35`)** and feathery vapor ring emitters (`smoke_main.dds`).
+- **10% Blinding Core:** Pure white hot center (`LightEmission = 1`, `ZOffset = +2..+3`).
 - **30% Saturated Accent Energy:** Cyan/Red/Gold plasma (`Neon` / `ForceField`, `ZOffset = 0..+1`).
-- **60% Dark Silhouette Contrast:** Dark storm-colored jagged ground shockwave skirts (`Slate`/`SmoothPlastic`), heavy dark smoke (`ZOffset = -1`, `LightInfluence = 0.7–1.0`), and temporary atmospheric `ColorCorrectionEffect` darkening so bright cores pop violently like anime.
+- **60% Dark Silhouette Contrast & Smoke Over-Occlusion Guardrail:** Dark storm-colored rolling ground shockwave lip (`ZOffset = -1`, `LightInfluence = 0.85–0.95`) + temporary blood-crimson/storm `Atmosphere` (`Haze = 6.5`, `Density = 0.44`) & `ColorCorrectionEffect` darkening. **Guardrail:** Keep foreground dark ground-lip smoke low and semi-transparent (`Size = 12–28`, `Squash = 0.55`, `Transparency = 0.35–0.48`, `Acceleration.Y <= 2`) so it sculpts silhouette contrast without swallowing the blinding fire front behind it!
 
 ### 2. The 5 Complementary Visual Layers
-1. **Core / Impact Flash:** Short lifetime (`0.08–0.22s`), `LightEmission = 1`, `ZOffset = +2`.
+1. **Core / Impact Flash:** Short lifetime (`0.08–0.22s`), `LightEmission = 1`, `ZOffset = +2..+3`.
 2. **Primary Body (Fire / Energy / Magic / Smoke):** Flipbook texture (`Grid2x2 / Grid4x4 / Grid8x8`) or layered swirling sprites; tune `LightInfluence`, `Squash`, and `RotSpeed`.
-3. **Sparks / Wind Cuts / Lightning:** High `Speed`, `Drag` (`3–8`), `Orientation = Enum.ParticleOrientation.VelocityParallel`, plus `Grid2x2` wind-cut blades and `Grid4x4` lightning arcs (`ZOffset = +1`).
-4. **3D Volumetric Depth (MeshVFX / Shockwaves / Orbital Beams):** Expanding `MeshPart` domes/rings, 3D tilted orbiting `Beam` rings, and glowing **`SurfaceGui` Magic Circles (`LightInfluence = 0`, dual counter-rotating `ImageLabel`s)** instead of plain `Decal`s (which go dark during storm cutscenes).
+3. **Sparks / Wind Cuts / Forked Lightning:** High `Speed`, `Drag` (`3–8`), `Orientation = Enum.ParticleOrientation.VelocityParallel`, plus `Grid2x2` wind-cut blades and **Forked Branching Sky Lightning** (main diagonal bolt + 2–3 sub-branches + `Grid4x4` electric impact flash at strike points, `ZOffset = +1..+3`).
+4. **3D Volumetric Depth (Traveling 16-Point Shockwaves & Vapor Wilson Rings):**
+   - For wide-area explosions (`>150` studs), **never** rely on scaling a single flat mesh. Spawn a **16-Point Traveling Radial Shockwave Ring** (16 emitter nodes physically moving outward `20 → 270` studs in `RunService.Heartbeat`) churning out incandescent horizon fire + low rolling dark smoke lip + radial sparks!
+   - Build **Wilson Condensation Clouds** as 3 stacked **feathery vapor emitter rings** (`smoke_main.dds`, horizontally squashed `0.75`), paired with glowing `SurfaceGui` Magic Circles (`LightInfluence = 0`) or procedural 3D Neon rune rings.
 5. **Illumination & 3-Layer Sound Design:** Pulsed `PointLight` + 3-layer SFX (Charge Hum/Wind Roar → Sub-Bass Impact Boom → Lingering Thunder/Rumble).
 
 ### 3. The 5-Beat Ultimate VFX Timeline (5–7 Seconds, Not 0.5s!)
@@ -79,10 +82,11 @@ Follow this exact **Search → Stage → Sanitize → Full-Tuple Extract → Ble
 1. **Search:** Use `search_asset` (`Roblox_Studio` MCP). Ask user consent before cross-owner inventory inserts.
 2. **Stage:** Insert into `Workspace._VFX_Staging` (`parentPath="game.Workspace._VFX_Staging"`). Never insert Store models directly into production folders.
 3. **Mandatory Security Sanitization:** Immediately run `execute_luau` to destroy **every** `LuaSourceContainer` (`Script`, `LocalScript`, `ModuleScript`) inside `Workspace._VFX_Staging`.
-4. **Full-Tuple Asset Extraction (Never Copy `.Texture` Alone!):** Always inspect and record the complete tuple for every `ParticleEmitter`:
+4. **Full-Tuple Asset Extraction & Never Copy Raw Decal IDs:** Always inspect and record the complete tuple for every `ParticleEmitter`:
    `(Texture, FlipbookLayout, FlipbookMode, FlipbookFramerate, LightEmission, LightInfluence, Orientation, Squash)`.
-   If `FlipbookLayout ~= None`, you **must** preserve `FlipbookLayout`, `FlipbookMode`, and `FlipbookFramerate` — otherwise Roblox renders an un-animated sprite grid. Store curated IDs in a project `_TextureCatalog` module.
-5. **Cleanup & Verification:** Delete `Workspace._VFX_Staging`, confirm 0 errors via `get_console_output`, and visually verify with `screen_capture` (`Roblox_Studio`) / `capture_video` (`roblox-studio`).
+   - **Never** assign a raw `Decal` Asset ID from `search_asset` to `ParticleEmitter.Texture` or `ImageLabel.Image` (throws `Asset type does not match requested type`). Only extract `.Texture` from working `ParticleEmitter`/`Beam` instances inside staged Models or verified `Image` assets, or use procedural 3D Neon rings.
+   - If `FlipbookLayout ~= None`, you **must** preserve `FlipbookLayout`, `FlipbookMode`, and `FlipbookFramerate`.
+5. **Cleanup, ContentId Audit & Visual Calibration:** Delete `Workspace._VFX_Staging`, check `get_console_output` for **zero** `failed due to:` (Asset type mismatch or Private Mesh permission) errors, wait `task.wait(0.8)` for live particles to populate, and visually verify contrast/balance with `screen_capture` (`Roblox_Studio`) / `capture_video` (`roblox-studio`).
 
 ## References
 - Sanitizer, Full-Tuple Inspector, Universal `playHybridVFX` (Attachment/Part/Model), Glowing Magic Circle (`SurfaceGui`), Sky Lightning Bolt, Expanding Cyclone Wind (`ลมกรด`), Undo-Safe Map Scaffold & Lighting Presets: [hybrid-vfx-recipes.md](./references/hybrid-vfx-recipes.md)

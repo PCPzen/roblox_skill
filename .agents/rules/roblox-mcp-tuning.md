@@ -47,11 +47,12 @@ Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-stud
   - Before calling `insert_asset` on an inventory result whose `creatorId` differs from `context.creatorId`, ask the user for explicit consent.
   - Always insert untrusted Creator Store models into `Workspace._VFX_Staging` (or a temporary staging folder) via `parentPath="game.Workspace._VFX_Staging"` and **immediately destroy all `LuaSourceContainer` descendants** (`Script`, `LocalScript`, untrusted `ModuleScript`) before moving visual instances into production folders.
 
-## 5. Mandatory Self-Verification Loop
+## 5. Mandatory Self-Verification Loop & ContentId Audit
 After running Luau builders, editing scripts, or assembling maps/VFX/UI/animations:
-1. Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors.
-2. Visually inspect the result:
-   - Static maps, models, placement, lighting: `screen_capture` (`Roblox_Studio`).
+1. **Console & ContentId Audit Gate:** Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors AND **zero** `ContentId ... failed due to: Asset type does not match requested type` (raw Decal IDs) or `Requester does not have permission for Asset` (private Store meshes). Immediately remove or replace any failing asset ID before finishing.
+2. **Particle Calibration Wait:** Before capturing a live VFX preview with `ParticleEmitter`s, yield `task.wait(0.8)` so volumetric particles populate and reveal any dark-smoke over-occlusion or brightness issues.
+3. Visually inspect the result:
+   - Static maps, models, placement, lighting, VFX previews: `screen_capture` (`Roblox_Studio`).
    - Animations, combat hitstop, or layered VFX in motion: `capture_video` (`roblox-studio`, `action="record"` or `"storyboard"`).
    - UI across screen sizes: `capture_device_matrix` (`roblox-studio`).
-3. Never claim a Studio change is complete without verifying both console output and visual state.
+4. Never claim a Studio change is complete without verifying both console output and visual state.
