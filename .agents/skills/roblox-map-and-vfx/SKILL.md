@@ -2,81 +2,87 @@
 name: roblox-map-and-vfx
 description: >-
   Use when building maps or environments with Luau code in Roblox Studio, or
-  when creating rich, multi-dimensional hybrid VFX by sourcing, sanitizing, and
-  blending ParticleEmitters, Beams, Trails, Lights, and MeshVFX from the Roblox
-  Creator Store.
+  when creating rich, multi-dimensional AAA anime hybrid VFX by sourcing,
+  sanitizing, and blending ParticleEmitters (with Flipbook fidelity), Beams,
+  Trails, Lights, Glowing Magic Circles, Sky Lightning, Cyclone Wind, and
+  MeshVFX from the Roblox Creator Store.
 ---
 
-# Roblox Studio Map Builder & Hybrid Layered VFX Skill
+# Roblox Studio Map Builder & AAA Anime Hybrid VFX Skill
 
-Create structured Roblox maps via Luau and craft rich, multi-dimensional **Hybrid VFX (VFX แบบผสมผสาน)** by sourcing high-quality particle/VFX assets from the Roblox Creator Store, sanitizing them safely, and layering their best textures and emitters with custom Beams, Trails, MeshVFX, and Lighting into your own reusable VFX library.
+Create structured, undo-safe, high-FPS Roblox maps via Luau and craft multi-dimensional **AAA Anime Hybrid VFX** by sourcing Creator Store assets with full Flipbook fidelity, sanitizing them safely, enforcing Anime Value Contrast, and playing multi-beat effects cleanly on the **Client**.
 
 ## When to Use
 - Writing Luau code to procedurally generate, organize, or light maps/dungeons/arenas in Roblox Studio.
-- Searching the Roblox Creator Store for VFX / Particle assets, inspecting and sanitizing them, and blending multiple effects into a custom high-impact VFX.
-- Building reusable VFX modules (`ReplicatedStorage.VFX`) triggered via `Emit()` and `TweenService`.
+- Searching the Roblox Creator Store for VFX / Particle / Magic Circle assets, sanitizing them safely, and blending layers into a reusable VFX library (`ReplicatedStorage.VFX`).
+- Building ultimate anime attacks, giant energy orbs, parabolic trajectory + Magic Circle reticles, and multi-stage shockwave explosions triggered via `UnreliableRemoteEvent` and `TweenService`.
 
 ---
 
-## Part 1: Map Generation & Organization in Roblox Studio (Luau)
+## Part 1: Map Generation & Performance in Roblox Studio (Luau)
 
-1. **Clean Hierarchy:** Organize generated maps under a root `Folder` in `Workspace`:
+1. **Undo-Safe & Chunked Execution:**
+   - Wrap map builder scripts in `ChangeHistoryService:TryBeginRecording()` / `FinishRecording()` so the entire build is undoable with one `Ctrl+Z`.
+   - For maps >500 parts, build in chunks (~200–500 parts outside DataModel), parent each chunk, and call `task.wait()` once per chunk to prevent Studio freezes and MCP timeouts.
+2. **Clean Hierarchy:** Organize generated maps under a root `Folder` in `Workspace`:
    - `Workspace.Map/Geometry` (floors, walls, modular props)
    - `Workspace.Map/LightingParts` (torches, neon fixtures, light anchors)
    - `Workspace.Map/VFX` (ambient fog, fireflies, dust motes, portals)
    - `Workspace.Map/Spawns` (`SpawnLocation` or spawn markers)
-2. **Grid-Snapped Procedural Luau:**
-   - Use consistent stud grids (e.g., `4`, `8`, or `16` studs) and anchor all static parts (`part.Anchored = true`).
+3. **Grid & Physics Performance:**
+   - Use consistent stud grids (`4`, `8`, or `16` studs) and anchor all static parts (`part.Anchored = true`).
    - Tag interactive or theme elements with `CollectionService:AddTag(inst, "TagName")`.
-   - Set `CollisionFidelity` appropriately on `MeshPart`s (`Box` for walls/floors, `Default`/`Hull` for complex props).
-3. **Atmosphere & Mood:**
-   - Configure `Lighting` (`Ambient`, `OutdoorAmbient`, `Brightness`, `ClockTime`, `Technology = Enum.Technology.Future` or `ShadowMap`), plus `Atmosphere`, `BloomEffect`, and `ColorCorrectionEffect` so maps and VFX pop with depth.
+   - Set `CollisionFidelity = Enum.CollisionFidelity.Box` (walls/floors) or `Hull` (props).
+   - On decorative/foliage/VFX parts, disable unnecessary physics & shadow overhead: `CanCollide = false`, `CanTouch = false`, `CanQuery = false`, `CastShadow = false`.
+4. **Atmosphere & Mood:**
+   - Configure `Lighting` (`Ambient`, `OutdoorAmbient`, `Brightness`, `ClockTime`, `Technology = Enum.Technology.Future` or `ShadowMap`), plus `Atmosphere`, `BloomEffect`, and `ColorCorrectionEffect`.
 
 ---
 
-## Part 2: Hybrid / Layered VFX Workflow (VFX แบบผสมผสาน)
+## Part 2: AAA Anime VFX Architecture (5 Layers × 5 Beats × 70/20/10 Contrast)
 
-Never settle for a single flat `ParticleEmitter`. Achieve depth, volume, and AAA feel by combining **5 complementary layers** inside a single container (`Attachment` or anchored invisible `Part`):
+### 1. Anime Value Contrast Law (70/20/10 Rule — Never Make Flat Glow-Blobs!)
+If every layer is `Neon` + `LightEmission = 1`, explosions wash out into a flat white-colored blob. Always enforce contrast:
+- **10% Blinding Core:** Pure white hot center (`LightEmission = 1`, `ZOffset = +2`).
+- **30% Saturated Accent Energy:** Cyan/Red/Gold plasma (`Neon` / `ForceField`, `ZOffset = 0..+1`).
+- **60% Dark Silhouette Contrast:** Dark storm-colored jagged ground shockwave skirts (`Slate`/`SmoothPlastic`), heavy dark smoke (`ZOffset = -1`, `LightInfluence = 0.7–1.0`), and temporary atmospheric `ColorCorrectionEffect` darkening so bright cores pop violently like anime.
 
-1. **Core / Impact Flash:** Short lifetime (`0.08–0.22s`), `LightEmission = 1`, `ZOffset = 2`, crisp radial glow or star flare that pops in size quickly.
-2. **Primary Body (Fire / Energy / Magic / Smoke):** Flipbook texture (`FlipbookLayout = Grid2x2 / Grid4x4 / Grid8x8`) or layered wispy sprites; tune `LightInfluence` (`0` for glowing energy, `0.6–1.0` for dark smoke) and `Squash` + `RotSpeed`.
-3. **Sparks / Embers / Streaks:** High `Speed`, `Drag` (`3–8`), `Orientation = Enum.ParticleOrientation.VelocityParallel`, elongated `Squash`, and subtle `Acceleration` (gravity or updraft).
-4. **3D Depth (MeshVFX / Shockwave Ring):** Expanding `MeshPart` (slash arc, ring, impact dome, tornado cone) animated with `TweenService` (`Size`, `Transparency`, `CFrame` spin) to give true 3D silhouette alongside 2D particles.
-5. **Motion & Illumination:** `Beam` / `Trail` (for slashes, beams, swirling ribbons) + dynamic `PointLight` (pulsed on impact and tweened smoothly to `Brightness = 0`).
+### 2. The 5 Complementary Visual Layers
+1. **Core / Impact Flash:** Short lifetime (`0.08–0.22s`), `LightEmission = 1`, `ZOffset = +2`.
+2. **Primary Body (Fire / Energy / Magic / Smoke):** Flipbook texture (`Grid2x2 / Grid4x4 / Grid8x8`) or layered swirling sprites; tune `LightInfluence`, `Squash`, and `RotSpeed`.
+3. **Sparks / Wind Cuts / Lightning:** High `Speed`, `Drag` (`3–8`), `Orientation = Enum.ParticleOrientation.VelocityParallel`, plus `Grid2x2` wind-cut blades and `Grid4x4` lightning arcs (`ZOffset = +1`).
+4. **3D Volumetric Depth (MeshVFX / Shockwaves / Orbital Beams):** Expanding `MeshPart` domes/rings, 3D tilted orbiting `Beam` rings, and glowing **`SurfaceGui` Magic Circles (`LightInfluence = 0`, dual counter-rotating `ImageLabel`s)** instead of plain `Decal`s (which go dark during storm cutscenes).
+5. **Illumination & 3-Layer Sound Design:** Pulsed `PointLight` + 3-layer SFX (Charge Hum/Wind Roar → Sub-Bass Impact Boom → Lingering Thunder/Rumble).
+
+### 3. The 5-Beat Ultimate VFX Timeline (5–7 Seconds, Not 0.5s!)
+- **Beat 0 — Vacuum Implosion (`0.08–0.15s`):** Energy collapses inward before detonating (anticipation).
+- **Beat 1 — Anime Impact Frame (`0.04–0.07s`):** High-contrast `ColorCorrectionEffect` flash + hitstop + violent decaying camera shake.
+- **Beat 2 — Primary Expansion (`0.15–1.5s`):** Nuclear Plasma Dome + Sky-Piercing Energy Pillar + Inner Shockwaves.
+- **Beat 3 — Atmospheric Secondary Phenomena (`0.2s–5.0s`):**
+  - **3 Stacked Condensation Cloud Rings (Wilson Clouds)** rising above the dome.
+  - **Dark-Silhouette Jagged Ground Shockwave Skirt** rolling outward with a glowing inner collar.
+  - **Sky-to-Dome Jagged Lightning Strikes** (staggered bolts from storm height into the dome).
+  - **Expanding Cyclone Wind (`ลมกรด`)** — 8 orbiting `Beam` + wind-cut particle arms expanding with the shockwave.
+  - **Client Ballistic Debris Chunks** arcing outward and fading.
+- **Beat 4 — Slow Lingering Aftermath (`3.0–7.0s`):** Slow dome fade, glowing ground Magic-Crater cooling down, rising dark smoke + drifting embers, and smooth `Lighting` restore.
+
+### 4. Scale-Proportional & Client-Side Rules
+- **Scale-Driven Constants:** Drive particle sizes, trail width, light range, overhead offset (`overheadY = diameter * 0.5 + 6.5`), and cutscene camera orbit radius (`camRadius = diameter * 1.6 + 6`) from a single `ORB_DIAMETER` constant.
+- **Client-Side Only:** Never spawn or tween cosmetic VFX on the Server in gameplay. Fire `UnreliableRemoteEvent` (`VFXSignal`) to Clients.
 
 ---
 
 ## Part 3: Sourcing & Blending VFX from the Roblox Creator Store
 
-Follow this exact **Search → Stage → Sanitize → Extract & Blend → Cleanup** pipeline:
+Follow this exact **Search → Stage → Sanitize → Full-Tuple Extract → Blend → Cleanup** pipeline:
 
-### Step 1: Search the Creator Store
-Use `search_assets` (`robloxstudio` MCP) or `search_asset` (`Roblox_Studio` MCP) with targeted queries:
-- Examples: `"VFX Pack"`, `"Hit Effect"`, `"Anime Slash VFX"`, `"Magic Aura Particle"`, `"Fire Smoke Flipbook"`, `"Shockwave VFX"`.
-- Check results with `get_asset_details` before inserting.
-
-### Step 2: Insert into a Temporary Staging Folder
-- Create `Workspace._VFX_Staging` and insert candidate assets into it using `insert_asset`.
-- Never insert Store models directly into production folders (`ReplicatedStorage.VFX` or `Workspace.Map`).
-
-### Step 3: Mandatory Security Sanitization
-Immediately run Luau (`execute_luau`) on `Workspace._VFX_Staging` to **strip all executable scripts** before inspecting or reusing anything:
-- Delete every `Script`, `LocalScript`, and untrusted `ModuleScript` (and any `Require`/obfuscated loaders).
-- Keep only pure visual instances: `ParticleEmitter`, `Beam`, `Trail`, `PointLight`, `SpotLight`, `Attachment`, `MeshPart`, `SpecialMesh`, `Decal`, `Texture`, `Sound`.
-
-### Step 4: Extract, Blend & Re-theme into Your Own VFX
-- Inspect the staged `ParticleEmitter`s and `Beam`s (`Texture`, `FlipbookLayout`, `FlipbookFramerate`, `Color`, `Size`, `Transparency`, `Squash`, `LightEmission`).
-- Pick the strongest layers from **2 or more** Store assets (for example: *Flipbook Smoke* from Asset A + *Energy Sparks* from Asset B + *Impact Ring* from Asset C) and clone them into a single clean `Attachment` inside `ReplicatedStorage.VFX.<YourVFXName>`.
-- **Unify the art direction:**
-  - Harmonize `Color` (`ColorSequence`) across all layers (e.g., bright white/cyan core → saturated mid-tone → dark fade-out).
-  - Stagger `ZOffset` (`Core = 2`, `Sparks = 1`, `Energy = 0`, `Smoke = -1`) so bright cores are never buried behind smoke.
-  - Add a `PointLight` and/or `MeshPart` shockwave/slash for true 3D dimensionality.
-  - Add custom attributes (`EmitCount`, `EmitDelay`) on each emitter so a single Luau trigger function can fire the entire layered effect cleanly.
-
-### Step 5: Cleanup & Visual Verification
-1. Delete `Workspace._VFX_Staging` once extraction is complete.
-2. Trigger the blended VFX in Studio via `execute_luau` (calling `:Emit(emitCount)` and tweening any `PointLight` / `MeshPart`).
-3. Visually verify with `capture_screenshot` or `screen_capture` to confirm layering, brightness, color harmony, and depth.
+1. **Search:** Use `search_asset` (`Roblox_Studio` MCP). Ask user consent before cross-owner inventory inserts.
+2. **Stage:** Insert into `Workspace._VFX_Staging` (`parentPath="game.Workspace._VFX_Staging"`). Never insert Store models directly into production folders.
+3. **Mandatory Security Sanitization:** Immediately run `execute_luau` to destroy **every** `LuaSourceContainer` (`Script`, `LocalScript`, `ModuleScript`) inside `Workspace._VFX_Staging`.
+4. **Full-Tuple Asset Extraction (Never Copy `.Texture` Alone!):** Always inspect and record the complete tuple for every `ParticleEmitter`:
+   `(Texture, FlipbookLayout, FlipbookMode, FlipbookFramerate, LightEmission, LightInfluence, Orientation, Squash)`.
+   If `FlipbookLayout ~= None`, you **must** preserve `FlipbookLayout`, `FlipbookMode`, and `FlipbookFramerate` — otherwise Roblox renders an un-animated sprite grid. Store curated IDs in a project `_TextureCatalog` module.
+5. **Cleanup & Verification:** Delete `Workspace._VFX_Staging`, confirm 0 errors via `get_console_output`, and visually verify with `screen_capture` (`Roblox_Studio`) / `capture_video` (`roblox-studio`).
 
 ## References
-- Ready-to-use Luau recipes (Store Sanitizer, Hybrid VFX Trigger Module, Multi-Layer Emitter Builder, Procedural Map Grid Template): [hybrid-vfx-recipes.md](./references/hybrid-vfx-recipes.md)
+- Sanitizer, Full-Tuple Inspector, Universal `playHybridVFX` (Attachment/Part/Model), Glowing Magic Circle (`SurfaceGui`), Sky Lightning Bolt, Expanding Cyclone Wind (`ลมกรด`), Undo-Safe Map Scaffold & Lighting Presets: [hybrid-vfx-recipes.md](./references/hybrid-vfx-recipes.md)

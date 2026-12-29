@@ -1,10 +1,11 @@
-# Roblox Studio Map & Hybrid VFX Luau Recipes
+# Roblox Studio Map & AAA Anime Hybrid VFX Luau Recipes
 
 ## 1. Mandatory Creator Store VFX Sanitizer (Run via `execute_luau`)
 
-Run this immediately after inserting any Creator Store model into `Workspace._VFX_Staging`:
+Run immediately after inserting any Creator Store model into `Workspace._VFX_Staging`:
 
 ```lua
+--!strict
 local staging = workspace:FindFirstChild("_VFX_Staging")
 if staging then
 	local removed = 0
@@ -20,23 +21,32 @@ end
 
 ---
 
-## 2. Inspect & List Reusable VFX Layers in Staging
+## 2. Full-Tuple VFX Inspector (Preserves Flipbook & Orientation Fidelity)
+
+Always extract the full property tuple before deleting `_VFX_Staging` so Flipbook emitters (`Grid2x2`, `Grid4x4`, `Grid8x8`) never render as broken sprite sheets:
 
 ```lua
+--!strict
 local staging = workspace:FindFirstChild("_VFX_Staging")
 if staging then
 	for _, desc in ipairs(staging:GetDescendants()) do
-		if desc:IsA("ParticleEmitter") then
+		if desc:IsA("ParticleEmitter") and desc.Texture ~= "" then
 			print(string.format(
-				"[Emitter] %s | Texture=%s | Flipbook=%s | LightEmission=%.2f | ZOffset=%.1f",
-				desc:GetFullName(),
+				"[PE] %s | Tex=%s | Flip=%s (%s, %.0f-%.0f) | LE=%.2f | LI=%.2f | Ori=%s",
+				desc.Name,
 				desc.Texture,
 				tostring(desc.FlipbookLayout),
+				tostring(desc.FlipbookMode),
+				desc.FlipbookFramerate.Min,
+				desc.FlipbookFramerate.Max,
 				desc.LightEmission,
-				desc.ZOffset
+				desc.LightInfluence,
+				tostring(desc.Orientation)
 			))
-		elseif desc:IsA("Beam") or desc:IsA("Trail") then
-			print(string.format("[%s] %s | Texture=%s", desc.ClassName, desc:GetFullName(), desc.Texture))
+		elseif desc:IsA("Beam") or desc:IsA("Trail") or desc:IsA("Decal") then
+			print(string.format("[%s] %s | Tex=%s", desc.ClassName, desc.Name, desc.Texture))
+		elseif desc:IsA("MeshPart") and desc.MeshId ~= "" then
+			print(string.format("[MeshPart] %s | Mesh=%s | Tex=%s", desc.Name, desc.MeshId, desc.TextureID))
 		end
 	end
 end
@@ -44,29 +54,45 @@ end
 
 ---
 
-## 3. Universal Hybrid VFX Trigger Function (Emit + Delay + Light Pulse)
-
-Place emitters inside a single `Attachment` (or `Model` with `PrimaryPart`) and set `EmitCount` and `EmitDelay` attributes on each `ParticleEmitter`:
+## 3. Universal Hybrid VFX Trigger (Supports `Attachment`, `BasePart`, `Model`, MeshVFX & Sound)
 
 ```lua
+--!strict
 local TweenService = game:GetService("TweenService")
 
 local function playHybridVFX(vfxTemplate: Instance, targetCFrame: CFrame, cleanupTime: number?)
+	local root: Instance
 	local clone = vfxTemplate:Clone()
-	if clone:IsA("BasePart") then
+
+	if clone:IsA("Attachment") then
+		-- Attachments MUST live under Terrain or a BasePart (never directly under Workspace)
+		clone.WorldCFrame = targetCFrame
+		clone.Parent = workspace.Terrain
+		root = clone
+	elseif clone:IsA("BasePart") then
 		clone.CFrame = targetCFrame
 		clone.Anchored = true
 		clone.CanCollide = false
+		clone.CanTouch = false
+		clone.CanQuery = false
+		clone.CastShadow = false
 		clone.Transparency = 1
-	elseif clone:IsA("Model") and clone.PrimaryPart then
+		clone.Parent = workspace
+		root = clone
+	elseif clone:IsA("Model") then
 		clone:PivotTo(targetCFrame)
+		clone.Parent = workspace
+		root = clone
+	else
+		clone:Destroy()
+		warn("[playHybridVFX] Unsupported template class:", vfxTemplate.ClassName)
+		return
 	end
-	clone.Parent = workspace
 
-	for _, desc in ipairs(clone:GetDescendants()) do
+	for _, desc in ipairs(root:GetDescendants()) do
 		if desc:IsA("ParticleEmitter") then
-			local count = desc:GetAttribute("EmitCount") or 12
-			local delaySec = desc:GetAttribute("EmitDelay") or 0
+			local count = (desc:GetAttribute("EmitCount") :: number?) or 12
+			local delaySec = (desc:GetAttribute("EmitDelay") :: number?) or 0
 			if delaySec > 0 then
 				task.delay(delaySec, function()
 					if desc.Parent then
@@ -77,18 +103,32 @@ local function playHybridVFX(vfxTemplate: Instance, targetCFrame: CFrame, cleanu
 				desc:Emit(count)
 			end
 		elseif desc:IsA("PointLight") then
-			local peak = desc:GetAttribute("PeakBrightness") or desc.Brightness
-			local fadeTime = desc:GetAttribute("FadeTime") or 0.35
+			local peak = (desc:GetAttribute("PeakBrightness") :: number?) or desc.Brightness
+			local fadeTime = (desc:GetAttribute("FadeTime") :: number?) or 0.35
 			desc.Brightness = peak
 			TweenService:Create(desc, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Brightness = 0,
 			}):Play()
+		elseif desc:IsA("MeshPart") and desc:GetAttribute("Shockwave") then
+			local endScale = (desc:GetAttribute("EndScale") :: number?) or 3.5
+			local tweenTime = (desc:GetAttribute("TweenTime") :: number?) or 0.3
+			desc.Anchored = true
+			desc.CanCollide = false
+			desc.CanTouch = false
+			desc.CanQuery = false
+			desc.CastShadow = false
+			TweenService:Create(desc, TweenInfo.new(tweenTime, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+				Size = desc.Size * endScale,
+				Transparency = 1,
+			}):Play()
+		elseif desc:IsA("Sound") then
+			desc:Play()
 		end
 	end
 
 	task.delay(cleanupTime or 3, function()
-		if clone.Parent then
-			clone:Destroy()
+		if root.Parent then
+			root:Destroy()
 		end
 	end)
 end
@@ -96,33 +136,195 @@ end
 
 ---
 
-## 4. Recommended Layer ZOffset & Color Hierarchy
+## 4. Client-Side VFX Replication Pattern (Production Games)
 
-| Layer | Role | `LightEmission` | `ZOffset` | Typical `Lifetime` |
-| :--- | :--- | :---: | :---: | :---: |
-| **Core Flash** | Instant impact pop | `1.0` | `+2` | `0.08 – 0.20s` |
-| **Sparks / Streaks** | Fast directional energy | `0.8 – 1.0` | `+1` | `0.25 – 0.60s` |
-| **Energy / Fire Body** | Flipbook main body | `0.5 – 0.9` | `0` | `0.35 – 0.85s` |
-| **Smoke / Dark Wisps** | Contrast & volume | `0.0 – 0.2` | `-1` | `0.60 – 1.40s` |
-| **Shockwave Mesh / Ring** | 3D spatial depth | Material `Neon` / `ForceField` | N/A (3D) | `0.20 – 0.45s` tween |
+```lua
+-- Server: fire lightweight cosmetic signal (never tween VFX on Server)
+local vfxRemote = game:GetService("ReplicatedStorage").Remotes.VFXSignal :: UnreliableRemoteEvent
+vfxRemote:FireAllClients("AnimeSlash", hitCFrame)
+
+-- Client (StarterPlayerScripts/VFXController.client.luau):
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local vfxFolder = ReplicatedStorage:WaitForChild("VFX")
+local vfxRemote = ReplicatedStorage.Remotes:WaitForChild("VFXSignal") :: UnreliableRemoteEvent
+
+vfxRemote.OnClientEvent:Connect(function(vfxName: string, targetCFrame: CFrame)
+	local template = vfxFolder:FindFirstChild(vfxName)
+	if template then
+		playHybridVFX(template, targetCFrame, 2.5)
+	end
+end)
+```
 
 ---
 
-## 5. Modular Map Folder Scaffold (Luau)
+## 5. Recommended Layer ZOffset & Anime Value Contrast (70/20/10)
+
+| Layer | Contrast Role | `LightEmission` | `LightInfluence` | `ZOffset` |
+| :--- | :--- | :---: | :---: | :---: |
+| **Core Flash** | 10% Blinding White Core | `1.0` | `0.0` | `+2` |
+| **Sparks / Wind Cuts / Lightning** | 30% Accent Energy | `0.9 – 1.0` | `0.0` | `+1` |
+| **Energy / Plasma Body** | 30% Accent Energy | `0.6 – 0.9` | `0.0` | `0` |
+| **Dark Smoke / Shockwave Skirt** | 60% Dark Silhouette Contrast | `0.0 – 0.1` | `0.7 – 1.0` | `-1` |
+
+---
+
+## 6. Undo-Safe & Chunked Map Builder Scaffold (Luau)
 
 ```lua
-local function ensureMapScaffold(mapName: string)
-	local map = workspace:FindFirstChild(mapName) or Instance.new("Folder")
-	map.Name = mapName
-	map.Parent = workspace
+--!strict
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
-	for _, sub in ipairs({"Geometry", "LightingParts", "VFX", "Spawns"}) do
-		if not map:FindFirstChild(sub) then
-			local f = Instance.new("Folder")
-			f.Name = sub
-			f.Parent = map
+local function runUndoSafeMapBuild(recordingName: string, buildFn: (mapRoot: Folder) -> ())
+	local recording = ChangeHistoryService:TryBeginRecording(recordingName)
+	local ok, err = pcall(function()
+		local map = (workspace:FindFirstChild("Map") :: Folder?) or Instance.new("Folder")
+		map.Name = "Map"
+		map.Parent = workspace
+
+		for _, sub in ipairs({ "Geometry", "LightingParts", "VFX", "Spawns" }) do
+			if not map:FindFirstChild(sub) then
+				local f = Instance.new("Folder")
+				f.Name = sub
+				f.Parent = map
+			end
 		end
+
+		buildFn(map)
+	end)
+
+	if recording then
+		ChangeHistoryService:FinishRecording(
+			recording,
+			if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
+		)
 	end
-	return map
+	if not ok then
+		error(err)
+	end
+end
+```
+
+---
+
+## 7. Quick Lighting Presets
+
+| Mood | `ClockTime` | `Brightness` | `Ambient` | `OutdoorAmbient` | `Bloom.Intensity` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Fantasy Day** | `14.5` | `2.6` | `RGB(95, 110, 130)` | `RGB(130, 145, 165)` | `0.45` |
+| **Dark Dungeon** | `2.0` | `0.8` | `RGB(28, 32, 46)` | `RGB(20, 24, 38)` | `0.85` |
+| **Anime Vibrant** | `15.5` | `3.0` | `RGB(115, 125, 150)` | `RGB(150, 160, 185)` | `0.65` |
+
+---
+
+## 8. Glowing Dual-Layer Magic Circle (`SurfaceGui`, `LightInfluence = 0`)
+
+Never use plain `Decal`s for glowing ground seals during dark storm cutscenes. Use `SurfaceGui` with `LightInfluence = 0` and counter-rotating `ImageLabel`s:
+
+```lua
+--!strict
+local function createMagicCirclePlane(name: string, diameter: number, outerTex: string, innerTex: string, accentColor: Color3, parent: Instance): (Part, ImageLabel, ImageLabel)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(diameter, 0.2, diameter)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.LightInfluence = 0
+	gui.Brightness = 3.2
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.Adornee = p
+	gui.Parent = p
+
+	local outerImg = Instance.new("ImageLabel")
+	outerImg.AnchorPoint = Vector2.new(0.5, 0.5)
+	outerImg.Position = UDim2.fromScale(0.5, 0.5)
+	outerImg.Size = UDim2.fromScale(0.98, 0.98)
+	outerImg.BackgroundTransparency = 1
+	outerImg.Image = outerTex
+	outerImg.ImageColor3 = accentColor
+	outerImg.Parent = gui
+
+	local innerImg = Instance.new("ImageLabel")
+	innerImg.AnchorPoint = Vector2.new(0.5, 0.5)
+	innerImg.Position = UDim2.fromScale(0.5, 0.5)
+	innerImg.Size = UDim2.fromScale(0.68, 0.68)
+	innerImg.BackgroundTransparency = 1
+	innerImg.Image = innerTex
+	innerImg.ImageColor3 = Color3.new(1, 1, 1)
+	innerImg.Parent = gui
+
+	p.Parent = parent
+	return p, outerImg, innerImg
+end
+```
+
+---
+
+## 9. Procedural Sky-to-Dome Jagged Lightning Bolt
+
+```lua
+--!strict
+local TweenService = game:GetService("TweenService")
+
+local function spawnSkyLightningBolt(targetPos: Vector3, glowColor: Color3)
+	local startPos = targetPos + Vector3.new(math.random(-65, 65), 210, math.random(-65, 65))
+	local endPos = targetPos + Vector3.new(math.random(-36, 36), math.random(22, 55), math.random(-36, 36))
+	local folder = Instance.new("Folder")
+	folder.Name = "_SkyLightningBolt"
+	folder.Parent = workspace
+
+	local prev = startPos
+	for i = 1, 9 do
+		local t = i / 9
+		local nextPt = startPos:Lerp(endPos, t)
+		if i < 9 then
+			nextPt += Vector3.new(math.random(-14, 14), math.random(-6, 6), math.random(-14, 14))
+		end
+		local segLen = (nextPt - prev).Magnitude
+		if segLen > 0.1 then
+			local thick = 2.6 - t * 0.9
+			local core = Instance.new("Part")
+			core.Anchored = true
+			core.CanCollide = false
+			core.CanTouch = false
+			core.CanQuery = false
+			core.CastShadow = false
+			core.Material = Enum.Material.Neon
+			core.Color = Color3.new(1, 1, 1)
+			core.Size = Vector3.new(thick, thick, segLen + 0.5)
+			core.CFrame = CFrame.lookAt(prev, nextPt) * CFrame.new(0, 0, -segLen * 0.5)
+			core.Parent = folder
+
+			local sheath = core:Clone()
+			sheath.Color = glowColor
+			sheath.Transparency = 0.55
+			sheath.Size = Vector3.new(thick * 2.4, thick * 2.4, segLen + 0.5)
+			sheath.Parent = folder
+		end
+		prev = nextPt
+	end
+
+	task.delay(0.14, function()
+		for _, p in ipairs(folder:GetChildren()) do
+			if p:IsA("BasePart") then
+				TweenService:Create(p, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Transparency = 1,
+				}):Play()
+			end
+		end
+		task.delay(0.3, function()
+			if folder.Parent then
+				folder:Destroy()
+			end
+		end)
+	end)
 end
 ```

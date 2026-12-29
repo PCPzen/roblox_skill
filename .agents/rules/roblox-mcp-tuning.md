@@ -1,26 +1,57 @@
 # Roblox Studio MCP Tuning & Stability Rules
 
-Follow these mandatory rules whenever working with Roblox Studio via MCP in this workspace to keep tool calls stable, fast, accurate, and conflict-free.
+Follow these mandatory rules whenever working with Roblox Studio via MCP in this workspace to keep tool calls stable, fast, accurate, undo-safe, and conflict-free.
 
-## 1. MCP Server Priority (Prevent Tool Collisions)
-- **Primary Server:** Always use the official `Roblox_Studio` MCP server first (`list_roblox_studios`, `get_studio_state`, `execute_luau`, `script_read`, `multi_edit`, `search_asset`, `insert_asset`, `screen_capture`, `get_console_output`, `start_stop_play`, `get_best_practices`, `list_roblox_skills`, `get_roblox_skill`, `generate_mesh`, `generate_texture`, `generate_material`).
-- **Secondary Server:** Only use `robloxstudio` when a specialized tool does not exist in `Roblox_Studio`. Never mix write calls across both servers in the same step.
+## 1. MCP Server Routing Matrix (Prevent Tool Collisions)
 
-## 2. Pre-Flight Connection Check
-- Before modifying anything in Studio, call `list_roblox_studios` to obtain the active `studio_id` and confirm the target place name and mode (`Edit` vs `Play`).
-- If the Studio is in an unexpected play/edit mode, switch cleanly using `start_stop_play` before editing scene geometry or scripts.
+Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-studio`). Never mix write operations across both servers in the same step.
 
-## 3. Always Use Current Roblox APIs & Skills
-- Before designing or coding any major Roblox system (networking, physics, UI, assets, streaming, Open Cloud, UGC, DataStores), call `list_roblox_skills` and load matching skills via `get_roblox_skill`, plus `get_best_practices` to avoid deprecated APIs.
-- For map building or layered/hybrid VFX tasks, follow `roblox-map-and-vfx`.
-- For Low-Poly Blender asset pipelines (Quaternius CC0 style), follow `roblox-lowpoly-blender`.
+| Task Category | Server to Use | Exact Tools |
+| :--- | :--- | :--- |
+| **Scene / Script Editing & Luau** | `Roblox_Studio` *(Primary)* | `list_roblox_studios`, `get_studio_state`, `execute_luau`, `script_read`, `multi_edit`, `script_grep`, `script_search`, `search_game_tree`, `inspect_instance`, `start_stop_play` |
+| **AI 3D / Texture / Material / Anim** | `Roblox_Studio` *(Primary)* | `generate_mesh`, `generate_texture`, `generate_material`, `generate_procedural_model`, `segment_mesh`, `generate_animation`, `wait_job_finished` |
+| **Creator Store & Inventory** | `Roblox_Studio` *(Primary)* | `search_asset`, `insert_asset` *(use `roblox-studio` `get_asset_details` / `preview_asset` only when extra metadata or visual preview is needed)* |
+| **Console & Visual Captures** | `Roblox_Studio` *(Primary)* | `get_console_output`, `screen_capture`, `video_capture` |
+| **Built-in Roblox Skills & Docs** | `Roblox_Studio` *(Primary)* / `roblox-studio` | `list_roblox_skills`, `get_roblox_skill`, `get_best_practices`, `create_skill`, `edit_skill` (live Studio) or `skill` (offline subset) on `Roblox_Studio`; `get_roblox_docs` / `get_roblox_skills` on `roblox-studio` |
+| **Video / Motion Review** | `roblox-studio` *(Secondary)* | `capture_video` (`record`, `start`, `stop`, `storyboard`) |
+| **Multi-Device UI Matrix** | `roblox-studio` *(Secondary)* | `capture_device_matrix`, `set_device_simulator`, `get_device_simulator_state` |
+| **Solo / Multiplayer QA & Runtime** | `roblox-studio` *(Secondary)* | `get_connected_instances`, `solo_playtest`, `multiplayer_playtest`, `eval_server_runtime`, `eval_client_runtime`, `get_runtime_logs`, `set_network_profile` |
+| **Memory & Script Profiling** | `roblox-studio` *(Secondary)* | `get_memory_breakdown`, `capture_script_profiler`, `capture_micro_profiler`, `get_scene_analysis` |
+| **Model Backup / Exchange** | `roblox-studio` *(Secondary)* | `export_rbxm`, `import_rbxm` |
 
-## 4. Safe Script & Asset Editing
-- Always inspect existing scripts with `script_read` before editing, and apply targeted edits with `multi_edit` instead of blind overwrites.
-- Whenever inserting any asset from the Creator Store (`insert_asset`), place it inside `Workspace._VFX_Staging` (or a temporary staging folder) and **immediately strip all untrusted `LuaSourceContainer` scripts** (`Script`, `LocalScript`, untrusted `ModuleScript`) before moving visual instances into production folders.
+## 2. Pre-Flight Connection & State Check
+- Before modifying anything in Studio on `Roblox_Studio`, always run:
+  1. `list_roblox_studios` to get the active `studio_id` and confirm the target place.
+  2. `get_studio_state(studio_id=...)` to verify the active `datamodel_type` (`Edit`, `Client`, or `Server`), which is required by `execute_luau` and `multi_edit`.
+- If Studio is in an unexpected Play/Edit state, switch cleanly with `start_stop_play(is_start=..., studio_id=...)` before editing geometry or scripts.
+- When using `roblox-studio` with multiple open Studios, call `get_connected_instances` first and pass `instance_id`.
+
+## 3. Always Use Current Roblox APIs & Workspace Skills
+- Never guess unfamiliar or deprecated Roblox Engine/Luau APIs:
+  - Call `get_roblox_docs` (`roblox-studio`) for fast engine/Luau class, enum, and datatype lookups, or invoke `skill(skill_name="rbx-docs-search", studio_id=...)` on `Roblox_Studio`.
+  - Avoid deprecated APIs (`BodyVelocity`, `BodyGyro`, `BodyPosition`, `wait()`, `spawn()`, `delay()`, `Instance.new(className, parent)`). Use `LinearVelocity`, `AlignOrientation`, `AlignPosition`, `task.wait()`, `task.spawn()`, `task.delay()`, and set `.Parent` last.
+- Route domain tasks to the matching workspace skill:
+  - Low-Poly 3D assets (Blender): `roblox-lowpoly-blender`
+  - Procedural maps & 5-layer Hybrid VFX: `roblox-map-and-vfx`
+  - R15/R6 KeyframeSequence & Eclipse Animator: `roblox-pro-animation`
+  - Hitboxes, knockback, hitstop & skill sync: `roblox-combat-and-hitboxes`
+  - Client-Server security, `--!strict` Luau & remotes: `roblox-architecture-and-netcode`
+  - Responsive UI/HUD & multi-device checks: `roblox-ui-and-hud`
+  - Automated playtesting & profiling: `roblox-qa-and-profiling`
+
+## 4. Safe Script Editing, Chunked Execution & Undo Safety
+- **Scripts:** Always inspect existing scripts with `script_read` before editing, and apply targeted atomic edits with `multi_edit(datamodel_type="Edit", ...)` instead of blind overwrites.
+- **Undo Safety (`ChangeHistoryService`):** Wrap every `execute_luau` call that creates, moves, or mutates Studio instances inside `ChangeHistoryService:TryBeginRecording()` and `FinishRecording()` so the user can undo the entire AI operation with a single `Ctrl+Z`.
+- **Chunked Yielding (Prevent Studio Freeze / MCP Timeout):** `execute_luau` runs on Studio's main thread. For heavy loops or bulk instance creation (>500 instances, procedural maps, terrain), build each chunk in a container outside the DataModel, parent that small chunk, and call `task.wait()` once per chunk (never per item, and never parent one giant unyielding subtree at once).
+- **Creator Store Sanitization & Cross-Owner Consent:**
+  - Before calling `insert_asset` on an inventory result whose `creatorId` differs from `context.creatorId`, ask the user for explicit consent.
+  - Always insert untrusted Creator Store models into `Workspace._VFX_Staging` (or a temporary staging folder) via `parentPath="game.Workspace._VFX_Staging"` and **immediately destroy all `LuaSourceContainer` descendants** (`Script`, `LocalScript`, untrusted `ModuleScript`) before moving visual instances into production folders.
 
 ## 5. Mandatory Self-Verification Loop
-- After running Luau builders, editing scripts, or assembling VFX/maps:
-  1. Call `get_console_output` to confirm zero runtime/syntax errors.
-  2. Call `screen_capture` to visually inspect placement, lighting, scale, and VFX layering in the viewport.
-- Never claim a Studio change is complete without verifying both console output and visual state.
+After running Luau builders, editing scripts, or assembling maps/VFX/UI/animations:
+1. Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors.
+2. Visually inspect the result:
+   - Static maps, models, placement, lighting: `screen_capture` (`Roblox_Studio`).
+   - Animations, combat hitstop, or layered VFX in motion: `capture_video` (`roblox-studio`, `action="record"` or `"storyboard"`).
+   - UI across screen sizes: `capture_device_matrix` (`roblox-studio`).
+3. Never claim a Studio change is complete without verifying both console output and visual state.
