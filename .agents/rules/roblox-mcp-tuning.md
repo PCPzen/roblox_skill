@@ -31,9 +31,10 @@ Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-stud
   - Call `get_roblox_docs` (`roblox-studio`) for fast engine/Luau class, enum, and datatype lookups, or invoke `skill(skill_name="rbx-docs-search", studio_id=...)` on `Roblox_Studio`.
   - Avoid deprecated APIs (`BodyVelocity`, `BodyGyro`, `BodyPosition`, `wait()`, `spawn()`, `delay()`, `Instance.new(className, parent)`). Use `LinearVelocity`, `AlignOrientation`, `AlignPosition`, `task.wait()`, `task.spawn()`, `task.delay()`, and set `.Parent` last.
 - Route domain tasks to the matching workspace skill:
+  - Frame-by-frame GIF/MP4 reference analysis (`ffmpeg` Contact Sheet): `roblox-reference-analysis` *(MANDATORY before any Ref-based VFX/Anim plan)*
   - Low-Poly 3D assets (Blender): `roblox-lowpoly-blender`
-  - Procedural maps & 5-layer Hybrid VFX: `roblox-map-and-vfx`
-  - R15/R6 KeyframeSequence & Eclipse Animator: `roblox-pro-animation`
+  - Procedural maps & v5 Craft-Isolate-Composite VFX: `roblox-map-and-vfx`
+  - R15/R6 3-Tier Animation, Anatomical Clamps & Eclipse Animator: `roblox-pro-animation`
   - Cutscenes, camera framing & impact frames: `roblox-cinematics-and-camera`
   - 3-layer anime SFX & spatial audio: `roblox-sfx-and-audio`
   - Equippable Tools, Grip math & ability hotbars: `roblox-ability-and-tool-system`
@@ -58,8 +59,8 @@ After running Luau builders, editing scripts, or assembling maps/VFX/UI/animatio
 3. **Edit-Mode `require()` Cache & Particle Calibration Wait:**
    - When re-testing an edited `ModuleScript` in Edit mode via `execute_luau`, clone it to a temporary sibling before calling `require()` (and destroy the clone afterward) so Studio's `require()` cache never serves stale code.
    - Before calling `screen_capture` on live `ParticleEmitter`s, explicitly aim `workspace.CurrentCamera.CFrame` at the target AND yield `task.wait(1.0–1.4)` so Studio simulates and renders all volumetric particles cleanly.
-4. **Multi-Scene Visual Inspection (Capture → Analyze → Calibrate):**
-   - Static maps, models, lighting, and **every distinct Act/Scene** of multi-beat VFX: `screen_capture` (`Roblox_Studio`) staged cleanly away from unrelated background previews.
-   - Animations, combat hitstop, or layered VFX in motion: `capture_video` (`roblox-studio`, `action="record"` or `"storyboard"`).
+4. **v5 Component Isolation Lab & Live Playtest Video Audit Gate (Zero Edit-Mode Blindness!):**
+   - **Component Isolation (`Workspace._VFX_Lab`):** Before compositing multi-layer VFX, stage and `screen_capture` each crafted piece **individually** (Explosion Core, Smooth Shockwave, Translucent Wind, Crater) and verify against the `ffmpeg` Reference Contact Sheet. Reject and re-craft any noisy, blocky, or fake piece before compositing.
+   - **Live Playtest Motion Audit:** For every Hero Skill / Animation, enter real Play Mode (`start_stop_play(is_start=true)`), trigger the skill, record with **`Roblox_Studio:video_capture(datamodel_type="Client", is_start=true/false)`**, extract an **8-frame 4×2 strip via `ffmpeg`**, and visually inspect **every frame** via `read_file` to confirm natural limb anatomy, zero clutter, and accurate timing.
    - UI across screen sizes: `capture_device_matrix` (`roblox-studio`).
-5. Never claim a Studio change is complete without verifying both console output and visual state.
+5. Never claim a Studio change is complete without verifying console output, isolated VFX components, and live Playtest motion.

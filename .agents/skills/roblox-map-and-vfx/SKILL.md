@@ -39,15 +39,42 @@ Create structured, undo-safe, high-FPS Roblox maps via Luau and craft multi-dime
 
 ---
 
-## Part 2: AAA Anime VFX Architecture (v4 — Eye-Comfort 70/20/10, Negative Squash, BulkMoveTo & Beam Axis Laws)
+## Part 2: AAA Anime VFX Architecture (v5 — Craft → Isolate → Inspect → Composite, Anti-Clutter & Realism Engine)
 
-### 1. Anime Value Contrast & Eye-Comfort Exposure Ceiling (Never Blow Out the Screen!)
+### 0. Mandatory Reference Deconstruction & Anti-Clutter Laws (Never Ship Noisy/Fake VFX!)
+1. **Deconstruct Reference First:** Always load `roblox-reference-analysis` and extract a 12-frame `ffmpeg` Contact Sheet before designing any VFX.
+2. **60% Negative Space & Max-3-Focal-Elements Law (Zero Clutter!):**
+   - Never pile 8–12 emitters + 10 beams + spinning meshes + 36 cubes on top of each other at the exact same millisecond.
+   - Each Beat may have **at most 3 focal elements**: `(1) Primary Core/Silhouette`, `(2) 1 Volumetric Motion Layer (Smoke / Shockwave / Wind)`, `(3) 1 Crisp Accent (Sparks OR Debris)`.
+   - **Temporal Separation:** Explicitly turn off (`Enabled = false`) and fade out the previous Beat's VFX before triggering the next Beat so old charge/tornado layers never muddy the detonation silhouette.
+3. **Zero Asset Recycling Trap:** Do not blindly copy the same 2–3 emitters across every skill. Craft custom 3D VFX meshes (`Roblox_Studio:generate_mesh` with `hintImage` from the extracted Ref frame, or Blender smooth UV meshes) and custom/audited high-res textures (`image-generator` + `upload_image`, `generate_texture`, or strictly audited `Grid4x4`/`Grid8x8` Flipbooks).
+
+### 1. Realistic Explosion, Shockwave & Wind Architecture (v5 Overhaul)
+- **A. Realistic Pyroclastic Explosion (Ban Starbursts & Opaque Neon Blobs!):**
+  - **Banned:** Firework-style spiky starburst textures (`LightEmission = 1`) and opaque `PartType.Ball` neon spheres.
+  - **Required 3-Layer Stack:**
+    1. *Sculpted Layered Blast Core Mesh* (`generate_mesh` with Ref `hintImage` or translucent smooth dome shell with `ForceField`/alpha gradient).
+    2. *Billowing Pyroclastic Smoke (`Grid4x4`/`Grid8x8` Flipbook)* with **`LightEmission = 0..0.15`** and **`LightInfluence = 0.85–0.95`** (true 3D shadowed-to-lit volume, never flat glowing smoke!) transitioning in `ColorSequence` from hot core `(255, 220, 140)` → fiery orange `(235, 95, 25)` → charcoal soot `(25, 22, 24)`.
+    3. *Ground Scorch Crater Ring* (sculpted 3D jagged crater rim + scorch decal + ballistic debris chunks).
+- **B. Continuous Smooth Shockwave (Ban "Dot-Ring" Bead Shockwaves!):**
+  - **Banned:** 16–24 discrete glowing particles spaced in a circle (looks like dots/beads on a string, not a shockwave!).
+  - **Required:** A **Continuous Smooth Shockwave Mesh** (smooth sculpted Torus/Ring or Hemisphere Dome from `generate_mesh` / Blender) expanded via `TweenService` (`Enum.EasingStyle.Exponential`, `Out` — violent initial snap then smooth deceleration) + smooth `Transparency` fade, paired with a **low Ground Dust Shear Ring** (`Squash = -0.78`, `LightEmission = 0`, `Y = 1..4` studs).
+- **C. Razor-Sharp Translucent Wind (Ban Thick Plastic Neon Ribbons!):**
+  - **Banned:** Thick opaque `Beam` strips (`Width > 3` with `Transparency < 0.4`).
+  - **Required:** Ultra-thin tapered translucent air-streaks (`Width 0.25–1.0 studs`, `Transparency` `0.55 → 1.0`, tapered to `1` at `0.0` and `1.0`, high `TextureSpeed`, cool white/pale-cyan) + **Sculpted Spiral Air-Cone Mesh** (translucent smooth funnel) + `VelocityParallel` thin air-slice sparks.
+
+### 2. Mandatory Component Isolation Lab (`Workspace._VFX_Lab`) — Inspect Each Piece ALONE Before Compositing!
+- Never wait until the entire skill is assembled to inspect VFX quality.
+- Before compositing, stage each crafted component **separately** inside `Workspace._VFX_Lab` (e.g., `Slot 1: Explosion Core + Pyroclastic Smoke`, `Slot 2: Smooth Shockwave + Ground Crater`, `Slot 3: Translucent Wind/Air-Cuts`, `Slot 4: Debris/Embers`), aim `CurrentCamera` + `task.wait(1.0–1.4)`, and run `screen_capture` on **every individual component**.
+- **Fail-Closed Component Gate:** If ANY single piece looks blocky, blurry, noisy, or fake on its own, **re-sculpt or re-tune that piece immediately** before compositing. Never hide a bad asset by piling more particles on top!
+
+### 3. Anime Value Contrast & Eye-Comfort Exposure Ceiling (Never Blow Out the Screen!)
 If every layer is `Neon` + `LightEmission = 1` + high `Bloom`, explosions and domains wash out into an eye-straining white blob. Always enforce contrast AND eye comfort:
-- **Eye-Comfort Exposure Ceiling:** Cap sustained `BloomEffect.Intensity <= 0.45–0.75` (brief impact flash `<= 1.2` for `<0.15s` only), cap `PointLight.Brightness <= 4–8` (never `16–20`!), and keep boiling plasma `LightEmission <= 0.65` so rich oranges, magentas, and cyans pop cleanly without blinding the player.
+- **Eye-Comfort Exposure Ceiling:** Cap sustained `BloomEffect.Intensity <= 0.22–0.30` (brief impact flash `<= 0.9` for `<0.12s` only), cap `PointLight.Brightness <= 2.5–4.0` (never `16–20`!), and keep boiling plasma `LightEmission <= 0.65` so rich oranges, magentas, and cyans pop cleanly without blinding the player.
 - **Zero Opaque Neon Primitives & Zero "Spiky Fence" Geometry:** **Never** use opaque `PartType.Ball` / `Cylinder` (`Neon`/`ForceField`) for explosion cores, Wilson clouds, or flat star-burst meshes (`NukeWaveMesh`) for organic smoke lips. For multi-blade wings/dragons, angle blades **tangentially in 3 overlapping swept feather tiers** backed by a subtle translucent `ForceField` core (never perpendicular like a picket fence!).
 - **10% Blinding Core / 30% Saturated Accent / 60% Dark Silhouette Contrast:** Frame bright energy with dark storm-colored rolling ground smoke (`ZOffset = -1`, `LightInfluence = 0.85–0.95`, `Transparency = 0.28–0.45`, `Acceleration.Y <= 2`) and temporary dark `Atmosphere` (`ClockTime = 0` or Blood-Crimson `Haze = 6.5`).
 
-### 2. Critical Roblox VFX Engine Laws (Hard-Won v4 Rules!)
+### 4. Critical Roblox VFX Engine Laws (Hard-Won v4/v5 Rules!)
 - **Negative `ParticleEmitter.Squash` Sign Law:**
   - **`Squash < 0` (`-0.60` to `-0.82`)** flattens particles **HORIZONTALLY** (wide pancake) — mandatory for **Wilson Condensation Clouds**, **rolling ground shockwave lips**, **horizon fire strips**, and **black-hole accretion discs**!
   - **`Squash > 0` (`+0.50` to `+0.80`)** stretches particles **VERTICALLY** — use ONLY for high-speed `VelocityParallel` sparks and rising vertical streaks!

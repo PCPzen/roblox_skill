@@ -32,6 +32,16 @@ Systematically verify gameplay, client-server replication, network resilience, m
    - Multi-device UI: `capture_device_matrix`.
 5. Stop cleanly and reset via `reset_simulation_state` when done.
 
+### 1.5. Live Playtest Motion Audit (`Roblox_Studio:video_capture` + `ffmpeg` 8-Frame Strip — v5)
+1. Start Play Mode cleanly via `start_stop_play(is_start=true, studio_id=...)`.
+2. Call `video_capture(datamodel_type="Client", is_start=true, studio_id=...)`, trigger the target skill/animation, wait for full completion + camera restore, then call `video_capture(datamodel_type="Client", is_start=false, studio_id=...)`.
+3. Extract an 8-frame `4×2` audit strip from the returned `.mp4` path via `ffmpeg`:
+   ```powershell
+   $dur = ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "<VIDEO_MP4>"
+   ffmpeg -y -i "<VIDEO_MP4>" -vf "fps=8/$dur,scale=420:-1:flags=lanczos,tile=4x2:padding=4:color=black" -frames:v 1 -update 1 "<ARTIFACT_DIR>/playtest_audit_strip.png"
+   ```
+4. Inspect `playtest_audit_strip.png` via `read_file` alongside `ref_contact_sheet.png` to verify anatomical limb accuracy, VFX cleanliness (zero clutter), and camera framing before shipping.
+
 ### 2. High-Latency & Packet-Loss Stress Test (`roblox-studio` MCP)
 - Apply `set_network_profile` (e.g., high latency / packet loss) during playtest to verify:
   - Server-authoritative hitboxes and cooldowns do not break or double-fire.

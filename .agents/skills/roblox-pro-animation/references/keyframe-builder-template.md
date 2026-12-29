@@ -27,6 +27,44 @@ HumanoidRootPart
 
 ---
 
+## 1.5. v5 R15 Anatomical Joint Limits & Cosine Ground-Pinning Helper
+
+```lua
+--!strict
+-- Mandatory R15 Anatomical Clamp Table (prevents inverted knees/elbows & broken torsos)
+local R15_LIMITS = {
+	LeftLowerLeg  = { minX = -130, maxX = 0,   minY = -5,  maxY = 5,  minZ = -5,  maxZ = 5  }, -- Knees bend BACKWARD (-X) ONLY
+	RightLowerLeg = { minX = -130, maxX = 0,   minY = -5,  maxY = 5,  minZ = -5,  maxZ = 5  },
+	LeftLowerArm  = { minX = 0,    maxX = 135, minY = -10, maxY = 10, minZ = -10, maxZ = 10 }, -- Elbows bend FORWARD (+X) ONLY
+	RightLowerArm = { minX = 0,    maxX = 135, minY = -10, maxY = 10, minZ = -10, maxZ = 10 },
+	LowerTorso    = { minX = -40,  maxX = 45,  minY = -45, maxY = 45, minZ = -25, maxZ = 25 },
+	UpperTorso    = { minX = -35,  maxX = 40,  minY = -45, maxY = 45, minZ = -25, maxZ = 25 },
+}
+
+local function clampedAngles(jointName: string, degX: number, degY: number, degZ: number): CFrame
+	local lim = R15_LIMITS[jointName]
+	if lim then
+		degX = math.clamp(degX, lim.minX, lim.maxX)
+		degY = math.clamp(degY, lim.minY, lim.maxY)
+		degZ = math.clamp(degZ, lim.minZ, lim.maxZ)
+	end
+	return CFrame.Angles(math.rad(degX), math.rad(degY), math.rad(degZ))
+end
+
+-- Cosine Ground-Pinning: keeps feet glued to the ground during crouches/lunges
+-- Standard R15 UpperLeg ~= 1.15 studs, LowerLeg ~= 1.15 studs
+local function computeCrouchHipOffset(hipBendDeg: number, upperLegLen: number?, lowerLegLen: number?): number
+	local u = upperLegLen or 1.15
+	local l = lowerLegLen or 1.15
+	local rad = math.rad(math.clamp(hipBendDeg, 0, 85))
+	local standing = u + l
+	local crouched = u * math.cos(rad) + l * math.cos(rad * 0.85)
+	return -(standing - crouched)
+end
+```
+
+---
+
 ## 2. Clean Luau R15 / R6 KeyframeSequence Builder + KeyframeMarker Helper
 
 ```lua

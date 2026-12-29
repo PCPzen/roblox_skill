@@ -18,7 +18,16 @@ Author fluid, weighty, anime/AAA-grade animations in Roblox Studio by combining 
 
 ---
 
-## Core Quality Rules (Zero "Robotic Arm" Syndrome)
+## Core Quality Rules (v5 — 3-Tier Motion Source, Anatomical Joint Clamps & Zero "Awkward Limb" Syndrome)
+
+0. **3-Tier Motion Source Hierarchy (Stop Guessing Complex Human Motion From Raw Euler Math!):**
+   - **Tier 1 (Video-to-Animation — Highest Realism):** When a full-body `.mp4`/`.mov` reference clip exists, call **`Roblox_Studio:generate_animation_from_video`** to extract real human weight transfer & foot contact into a Roblox `KeyframeSequence`, then post-process in Luau to add exact `KeyframeMarker`s and anime hitstop holds.
+   - **Tier 2 (AI R15 Base Motion + Luau Polish):** When building from a GIF or prompt, prefer **`Roblox_Studio:generate_animation`** (`Roblox_Studio` MCP) to generate a natural R15 base clip with organic weight shift and foot planting, then post-process its keyframes in Luau (`KeyframeMarker`s, `CubicV2` impact snaps, and anime exaggeration).
+   - **Tier 3 (Anatomically-Clamped Procedural R15 Solver — Custom Anime Poses / Fine-Tuning):** Whenever writing procedural `CFrame.Angles` keyframes in Luau, **strictly enforce** the **R15 Joint Sign & Limit Table** + **Cosine Ground-Pinning Math** in [keyframe-builder-template.md](./references/keyframe-builder-template.md):
+     - **`Left/RightLowerLeg` (Knees):** Bend **ONLY backward (`-X`, `-130°..0°`)** — never positive `+X`!
+     - **`Left/RightLowerArm` (Elbows):** Bend **ONLY forward (`+X`, `0°..+135°`)** — never negative `-X`!
+     - **`LowerTorso` / `UpperTorso`:** Clamp twist per joint to `±45°` (`90°` combined) and counter-rotate `Head` so eyes stay locked on target.
+     - **Cosine Ground-Pinning (`computeCrouchHipOffset`):** Always lower `LowerTorso.Position.Y` using `-(standing - (upperLen*cos(hipRad) + lowerLen*cos(hipRad*0.85)))` whenever bending legs so feet stay planted on the ground instead of floating or sinking!
 
 1. **Ban Direct `Motor6D.C0` Tweening (Critical Rig Compatibility Rule!):**
    - **Never** animate character skills by tweening `RightShoulder.C0` / `LeftShoulder.C0` directly — modern R15 rigs throw `property named 'C0' on object 'RightShoulder' is read only` and abort the entire skill.
@@ -60,10 +69,11 @@ Author fluid, weighty, anime/AAA-grade animations in Roblox Studio by combining 
   - `<TargetRig>.AnimSaves.<AnimName>` (so the user can immediately open/load the `KeyframeSequence` inside **Eclipse Animator** or **Roblox Animation Clip Editor** for visual timeline tweaking and publishing).
 - Set `kfs.Priority` appropriately (`Enum.AnimationPriority.Action` / `Action2` / `Action3` / `Action4` for skills & cutscenes, `Idle` / `Movement` for locomotion).
 
-### 3. Instant Live Preview & Motion Verification
-- Test animations immediately in Studio Playtest using `KeyframeSequenceProvider:RegisterKeyframeSequence(kfs)` to get a local preview ID, load onto `Humanoid.Animator:LoadAnimation(anim)` with smooth blend-in (`track:Play(0.12)`), and avoid ambiguous Luau syntax (assign track to a local variable before calling `:Play()`).
-- Confirm zero errors via `get_console_output` (`Roblox_Studio`) or `get_runtime_logs` (`roblox-studio`).
-- Verify silhouette with `screen_capture` (`Roblox_Studio`) and motion fluidity with `capture_video` (`roblox-studio`, `action="record"` or `"storyboard"`).
+### 3. Mandatory Live Playtest Video Audit (Zero Edit-Mode Blindness!)
+- Never ship an animation based on static Edit-Mode screenshots alone!
+- Start a live Playtest (`start_stop_play(is_start=true)`), record the skill in motion with **`Roblox_Studio:video_capture(datamodel_type="Client", is_start=true/false)`**, extract an **8-frame 4×2 motion strip** with `ffmpeg`, and visually inspect EVERY frame via `read_file` for inverted knees/elbows, floating/sinking feet, shoulder clipping, or awkward transitions.
+- Fix any awkward pose immediately and re-verify before presenting to the user.
+- Confirm zero errors via `get_console_output` (`Roblox_Studio`).
 
 ## References
 - Ready-to-use Luau R15 & R6 `KeyframeSequence` Builder, `KeyframeMarker` helper & Instant Preview snippet: [keyframe-builder-template.md](./references/keyframe-builder-template.md)
