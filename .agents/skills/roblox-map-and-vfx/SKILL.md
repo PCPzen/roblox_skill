@@ -48,6 +48,10 @@ Create structured, undo-safe, high-FPS Roblox maps via Luau and craft multi-dime
    - Each Beat may have **at most 3 focal elements**: `(1) Primary Core/Silhouette`, `(2) 1 Volumetric Motion Layer (Smoke / Shockwave / Wind)`, `(3) 1 Crisp Accent (Sparks OR Debris)`.
    - **Temporal Separation:** Explicitly turn off (`Enabled = false`) and fade out the previous Beat's VFX before triggering the next Beat so old charge/tornado layers never muddy the detonation silhouette.
 3. **Zero Asset Recycling Trap:** Do not blindly copy the same 2–3 emitters across every skill. Craft custom 3D VFX meshes (`Roblox_Studio:generate_mesh` with `hintImage` from the extracted Ref frame, or Blender smooth UV meshes) and custom/audited high-res textures (`image-generator` + `upload_image`, `generate_texture`, or strictly audited `Grid4x4`/`Grid8x8` Flipbooks).
+4. **Anti-Robot Procedural Math Law (v6 — Ban 1D Coils & Rigid Grids!):**
+   - **BANNED:** Deterministic 1D loops like `angle = (i/N)*12*pi; height = (i/N)*H` — these create fake **bedspring/corkscrew wire coils** instead of dense volumetric tornados!
+   - **REQUIRED:** **Multi-Shell Stratified Volumetric Distribution** — split swarms (`180–260` instances) into 3 overlapping shells (`Inner Dense Core 35%`, `Mid Turbulent Body 45%`, `Outer Stray Orbiters 20%`) with randomized phase jitter, stratified heights, tapered funnel radius (`r = rBase + (h/H)^1.35 * rExpand + jitter`), and volumetric `smoke_main.dds` wind-dust fill + vertical speed-streaks so every swarm looks massive, organic, and cinematic!
+5. **Act-by-Act Lock & Side-by-Side Diff Gate (v6):** Build multi-act ultimates one Act at a time, composite `[REF | OURS]` via `ffmpeg hstack`, and pass the `ref-match-judge` Adversarial Critic (`>= 8.5/10`) before locking that Act.
 
 ### 1. Realistic Explosion, Shockwave & Wind Architecture (v5 Overhaul)
 - **A. Realistic Pyroclastic Explosion (Ban Starbursts & Opaque Neon Blobs!):**

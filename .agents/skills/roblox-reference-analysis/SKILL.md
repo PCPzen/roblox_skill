@@ -37,23 +37,28 @@ ffmpeg -y -i "<INPUT_FILE>" -vf "fps=12/DUR,scale=320:-1:flags=lanczos,tile=4x3:
 
 ---
 
-## Step 2: Visual Inspection & Mandatory Reference Blueprint
+## Step 2: Quantitative Visual Spec Sheet (Measure Numbers, Never Guess With Words!)
 
-Call `read_file` on `<ARTIFACT_DIR>/ref_contact_sheet.png` and inspect **all 12 frames** in chronological order (Top-Left `F1` → Bottom-Right `F12`). Record the following 4-part Blueprint inside your `/plan`:
+Call `read_file` on `<ARTIFACT_DIR>/ref_contact_sheet.png` and inspect **all 12–20 frames** chronologically. Record a **Quantitative Visual Spec Sheet** before writing any Luau code:
 
-1. **Frame-by-Frame Timeline Table (`F1–F12`):**
-   - Exact visual event in every frame (e.g., `F1–F2: Wind-up crouch`, `F3–F4: Spiral air-cones form`, `F5: 1-frame monochrome impact flash`, `F6–F8: Smooth dome + ground dust ring expands`, `F9–F12: Dark pyroclastic smoke rises & clears`).
-   - Explicitly note what **disappears** between frames (Temporal Separation!).
-2. **Exact Silhouette & Color Palette (with Negative Space %):**
-   - **Core Hex** (brightest 10%)
-   - **Mid Accent Hex** (saturated 25–30%)
-   - **Shadow / Smoke Hex** (dark pyroclastic contrast 55–65%)
-   - **Negative Space %** (how much clean sky/background remains visible around the effect so it never looks cluttered!)
-3. **Component Breakdown List (Max 3 Focal Elements per Beat):**
-   - Split the reference into **isolated craftable pieces** to be built & verified one-by-one in `Workspace._VFX_Lab`:
-     - e.g., `[Piece A] Blast Core & Pyroclastic Plume`, `[Piece B] Smooth Shockwave Ring & Ground Crater`, `[Piece C] Translucent Wind/Air-Cuts`, `[Piece D] Ballistic Debris`.
-4. **Character Pose & Camera Checklist:**
-   - Note limb positions (knees, elbows, torso twist, foot contact with ground vs. airborne) and camera angles/cuts (`Close-Up`, `Orbit`, `Dutch-Angle`, `Wide`) frame-by-frame.
+1. **Scale Ratio vs. Player (`5.5 studs` tall):** Explicitly measure every hero prop/effect as a multiple of character height (e.g., *"Rain Swords = `3.5–4.8×` player height (`20–26 studs`), NOT `5.5-stud` toothpicks!"*, *"Black Hole diameter = `6×` player height (`34 studs`)"*).
+2. **Screen-Fill % & FOV Camera Distance Formula:** Measure what % of viewport width/height the hero effect occupies in the Ref, and compute `camDist` mathematically instead of guessing:
+   - `camDist = (subjectHeight / 2) / (math.tan(math.rad(FOV / 2)) * targetFillRatio)`
+   - Example: If Dragon + Black Hole spans `75 studs` wide and must fill `75%` of a `16:9` screen at `FOV 75`, `camDist` is `~48 studs` (NOT `120 studs`!).
+3. **Volumetric Density & Anti-Robot Distribution:** Specify inner core + mid chaotic shell + outer strays + atmospheric mist/trails.
+4. **Act-by-Act Lock Plan:** Never one-shot a 5–6 Act skill in a single pass. Build, capture, diff, and **lock** each Act one at a time!
+
+---
+
+## Step 3: Mandatory Side-by-Side Diff (`ffmpeg hstack`) & Adversarial Judge Gate (`>= 8.5 / 10`)
+
+Never self-grade your own screenshots (Self-Confirmation Bias!). For every locked Act:
+1. Extract the exact matching Ref frame (cropped cleanly if split-screen) and composite it side-by-side with your Roblox Studio `screen_capture`:
+   ```powershell
+   ffmpeg -y -i "<REF_FRAME.png>" -i "<STUDIO_CAPTURE.jpg>" -filter_complex "[0:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2:black[l];[1:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2:black[r];[l][r]hstack=inputs=2" -frames:v 1 -update 1 "<ARTIFACT_DIR>/diff_actX.png"
+   ```
+2. Pass `<ARTIFACT_DIR>/diff_actX.png` to the **Adversarial Critic Subagent (`ref-match-judge`)**, which is **forbidden from praising** and scores 5 dimensions (`Scale`, `Silhouette`, `Density/Anti-Robot`, `Color/Contrast`, `Camera Framing`, 2 pts each = `0–10`).
+3. **Fail-Closed Gate:** If the Judge scores **`< 8.5 / 10`**, apply EVERY requested numeric fix, re-capture, re-stack, and re-submit until the score is **`>= 8.5 / 10`**!
 
 ---
 
