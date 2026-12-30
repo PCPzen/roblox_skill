@@ -18,16 +18,17 @@ Author fluid, weighty, anime/AAA-grade animations in Roblox Studio by combining 
 
 ---
 
-## Core Quality Rules (v5 — 3-Tier Motion Source, Anatomical Joint Clamps & Zero "Awkward Limb" Syndrome)
+## Core Quality Rules (v7 — Mandatory AI/Video Motion First, Anatomical Clamps & Close-Up Playtest Audit)
 
-0. **3-Tier Motion Source Hierarchy (Stop Guessing Complex Human Motion From Raw Euler Math!):**
-   - **Tier 1 (Video-to-Animation — Highest Realism):** When a full-body `.mp4`/`.mov` reference clip exists, call **`Roblox_Studio:generate_animation_from_video`** to extract real human weight transfer & foot contact into a Roblox `KeyframeSequence`, then post-process in Luau to add exact `KeyframeMarker`s and anime hitstop holds.
-   - **Tier 2 (AI R15 Base Motion + Luau Polish):** When building from a GIF or prompt, prefer **`Roblox_Studio:generate_animation`** (`Roblox_Studio` MCP) to generate a natural R15 base clip with organic weight shift and foot planting, then post-process its keyframes in Luau (`KeyframeMarker`s, `CubicV2` impact snaps, and anime exaggeration).
-   - **Tier 3 (Anatomically-Clamped Procedural R15 Solver — Custom Anime Poses / Fine-Tuning):** Whenever writing procedural `CFrame.Angles` keyframes in Luau, **strictly enforce** the **R15 Joint Sign & Limit Table** + **Cosine Ground-Pinning Math** in [keyframe-builder-template.md](./references/keyframe-builder-template.md):
+0. **Mandatory 3-Tier Motion Source Hierarchy (STOP Writing Raw `CFrame.Angles` From Scratch!):**
+   - **Tier 1 (Video-to-Animation — Mandatory When Full-Body `.mp4` Exists & `mcp_uploads` Approved):** Copy the clean `.mp4`/`.mov` clip into `e:\boring\mcp_uploads\` and call **`Roblox_Studio:generate_animation_from_video`** to extract real human weight transfer & foot planting into a Roblox `KeyframeSequence`, then post-process in Luau to add exact `KeyframeMarker`s and anime hitstop holds.
+   - **Tier 2 (AI R15 Base Motion — Mandatory Default When No `.mp4` / Upload Folder Not Set):** Call **`Roblox_Studio:generate_animation(textPrompt=...)`** (`Roblox_Studio` MCP) FIRST to generate an organic R15 base clip with natural weight shift and foot planting, then post-process its keyframes in Luau (`KeyframeMarker`s, `CubicV2` impact snaps, and anime exaggeration).
+   - **Tier 3 (Anatomically-Clamped Procedural R15 Solver — Fallback / Fine-Tuning ONLY):** Only author procedural `CFrame.Angles` from scratch if Tier 1 & Tier 2 are unavailable or fail moderation/generation. Whenever editing or authoring procedural poses, **strictly enforce** the **R15 Joint Sign & Limit Table** + **Cosine Ground-Pinning Math** in [keyframe-builder-template.md](./references/keyframe-builder-template.md):
      - **`Left/RightLowerLeg` (Knees):** Bend **ONLY backward (`-X`, `-130°..0°`)** — never positive `+X`!
      - **`Left/RightLowerArm` (Elbows):** Bend **ONLY forward (`+X`, `0°..+135°`)** — never negative `-X`!
      - **`LowerTorso` / `UpperTorso`:** Clamp twist per joint to `±45°` (`90°` combined) and counter-rotate `Head` so eyes stay locked on target.
      - **Cosine Ground-Pinning (`computeCrouchHipOffset`):** Always lower `LowerTorso.Position.Y` using `-(standing - (upperLen*cos(hipRad) + lowerLen*cos(hipRad*0.85)))` whenever bending legs so feet stay planted on the ground instead of floating or sinking!
+   - **Close-Up Character Motion Audit:** Always include a close-up (`dist = 14 studs`) Playtest `video_capture` pass extracted via `ref_tools.ps1 strip` to verify knees, elbows, shoulders, and foot-floor contact separately from wide VFX framing!
 
 1. **Ban Direct `Motor6D.C0` Tweening (Critical Rig Compatibility Rule!):**
    - **Never** animate character skills by tweening `RightShoulder.C0` / `LeftShoulder.C0` directly — modern R15 rigs throw `property named 'C0' on object 'RightShoulder' is read only` and abort the entire skill.

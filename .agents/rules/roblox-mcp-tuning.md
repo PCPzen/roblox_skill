@@ -1,66 +1,61 @@
-# Roblox Studio MCP Tuning & Stability Rules
+# Roblox Studio MCP Tuning & Stability Rules (v7 — Single-Writer Bus & Hardened MCP)
 
-Follow these mandatory rules whenever working with Roblox Studio via MCP in this workspace to keep tool calls stable, fast, accurate, undo-safe, and conflict-free.
+Follow these mandatory rules whenever working with Roblox Studio via MCP in this workspace to keep tool calls stable, fast, accurate, undo-safe, and collision-free.
 
-## 1. MCP Server Routing Matrix (Prevent Tool Collisions)
+## 1. Official MCP Primary & Single-Writer Bus Law
 
-Two Roblox Studio MCP servers may be installed (`Roblox_Studio` and `roblox-studio`). Never mix write operations across both servers in the same step.
+1. **Use Official `Roblox_Studio` as the Sole Primary Server:**
+   - Standardize all Studio operations on **`Roblox_Studio`**: `list_roblox_studios`, `get_studio_state`, `get_permissions`, `execute_luau`, `script_read`, `multi_edit`, `script_grep`, `script_search`, `search_game_tree`, `inspect_instance`, `start_stop_play`, `generate_mesh`, `generate_texture`, `generate_material`, `generate_animation`, `generate_animation_from_video`, `upload_image`, `wait_job_finished`, `search_asset`, `insert_asset`, `get_console_output`, `screen_capture`, `video_capture`, `list_roblox_skills`, `create_skill`, `edit_skill`.
+   - Disable the legacy community proxy (`robloxstudio-mcp`) when idle so it stops spamming `invalid /ready response` into Studio Console, and disable the Blender Bridge plugin (`16708835782`) when not actively transferring Blender armatures.
+2. **Single-Writer MCP Bus (Zero Multi-Agent Studio Collisions):**
+   - When running a **Studio Squad** (`roblox-studio-squad`), **ONLY the Main Agent (`Studio Director`)** may invoke `Roblox_Studio` MCP tools.
+   - All specialist subagents (`ref-analyst`, `vfx-engineer`, `anim-camera-director`, `ref-match-judge`) MUST run with `EnableMCPTools = false`, authoring Single-Source-of-Truth `.luau` files in `e:\boring\roblox_src\` for the Main Agent to deploy cleanly.
 
-| Task Category | Server to Use | Exact Tools |
-| :--- | :--- | :--- |
-| **Scene / Script Editing & Luau** | `Roblox_Studio` *(Primary)* | `list_roblox_studios`, `get_studio_state`, `execute_luau`, `script_read`, `multi_edit`, `script_grep`, `script_search`, `search_game_tree`, `inspect_instance`, `start_stop_play` |
-| **AI 3D / Texture / Material / Anim** | `Roblox_Studio` *(Primary)* | `generate_mesh`, `generate_texture`, `generate_material`, `generate_procedural_model`, `segment_mesh`, `generate_animation`, `wait_job_finished` |
-| **Creator Store & Inventory** | `Roblox_Studio` *(Primary)* | `search_asset`, `insert_asset` *(use `roblox-studio` `get_asset_details` / `preview_asset` only when extra metadata or visual preview is needed)* |
-| **Console & Visual Captures** | `Roblox_Studio` *(Primary)* | `get_console_output`, `screen_capture`, `video_capture` |
-| **Built-in Roblox Skills & Docs** | `Roblox_Studio` *(Primary)* / `roblox-studio` | `list_roblox_skills`, `get_roblox_skill`, `get_best_practices`, `create_skill`, `edit_skill` (live Studio) or `skill` (offline subset) on `Roblox_Studio`; `get_roblox_docs` / `get_roblox_skills` on `roblox-studio` |
-| **Video / Motion Review** | `roblox-studio` *(Secondary)* | `capture_video` (`record`, `start`, `stop`, `storyboard`) |
-| **Multi-Device UI Matrix** | `roblox-studio` *(Secondary)* | `capture_device_matrix`, `set_device_simulator`, `get_device_simulator_state` |
-| **Solo / Multiplayer QA & Runtime** | `roblox-studio` *(Secondary)* | `get_connected_instances`, `solo_playtest`, `multiplayer_playtest`, `eval_server_runtime`, `eval_client_runtime`, `get_runtime_logs`, `set_network_profile` |
-| **Memory & Script Profiling** | `roblox-studio` *(Secondary)* | `get_memory_breakdown`, `capture_script_profiler`, `capture_micro_profiler`, `get_scene_analysis` |
-| **Model Backup / Exchange** | `roblox-studio` *(Secondary)* | `export_rbxm`, `import_rbxm` |
+## 2. Pre-Flight Session & Mode Guard (Zero `Play/Edit` Crashes!)
 
-## 2. Pre-Flight Connection & State Check
-- Before modifying anything in Studio on `Roblox_Studio`, always run:
-  1. `list_roblox_studios` to get the active `studio_id` and confirm the target place.
-  2. `get_studio_state(studio_id=...)` to verify the active `datamodel_type` (`Edit`, `Client`, or `Server`), which is required by `execute_luau` and `multi_edit`.
-- If Studio is in an unexpected Play/Edit state, switch cleanly with `start_stop_play(is_start=..., studio_id=...)` before editing geometry or scripts.
-- When using `roblox-studio` with multiple open Studios, call `get_connected_instances` first and pass `instance_id`.
+- **Never reuse a cached `studio_id` across sessions:** Always call `list_roblox_studios` at the start of a new task/session to fetch the live `studio_id`.
+- **Mandatory Mode Guard:** Before any `generate_mesh`, `generate_animation`, `generate_animation_from_video`, `upload_image`, `execute_luau(Edit)`, or `screen_capture(Edit)` batch, call `get_studio_state(studio_id=...)`:
+  - If Studio is in `Play` mode, cleanly call `start_stop_play(is_start=false, studio_id=...)` first.
+  - Only call `video_capture(datamodel_type="Client")` after `start_stop_play(is_start=true)`.
 
 ## 3. Always Use Current Roblox APIs & Workspace Skills
-- Never guess unfamiliar or deprecated Roblox Engine/Luau APIs:
-  - Call `get_roblox_docs` (`roblox-studio`) for fast engine/Luau class, enum, and datatype lookups, or invoke `skill(skill_name="rbx-docs-search", studio_id=...)` on `Roblox_Studio`.
-  - Avoid deprecated APIs (`BodyVelocity`, `BodyGyro`, `BodyPosition`, `wait()`, `spawn()`, `delay()`, `Instance.new(className, parent)`). Use `LinearVelocity`, `AlignOrientation`, `AlignPosition`, `task.wait()`, `task.spawn()`, `task.delay()`, and set `.Parent` last.
+
+- Avoid deprecated APIs (`BodyVelocity`, `BodyGyro`, `BodyPosition`, `wait()`, `spawn()`, `delay()`, `Instance.new(className, parent)`). Use `LinearVelocity`, `AlignOrientation`, `AlignPosition`, `task.wait()`, `task.spawn()`, `task.delay()`, and set `.Parent` last.
 - Route domain tasks to the matching workspace skill:
-  - Frame-by-frame GIF/MP4 reference analysis (`ffmpeg` Contact Sheet): `roblox-reference-analysis` *(MANDATORY before any Ref-based VFX/Anim plan)*
-  - Low-Poly 3D assets (Blender): `roblox-lowpoly-blender`
-  - Procedural maps & v5 Craft-Isolate-Composite VFX: `roblox-map-and-vfx`
-  - R15/R6 3-Tier Animation, Anatomical Clamps & Eclipse Animator: `roblox-pro-animation`
-  - Cutscenes, camera framing & impact frames: `roblox-cinematics-and-camera`
-  - 3-layer anime SFX & spatial audio: `roblox-sfx-and-audio`
-  - Equippable Tools, Grip math & ability hotbars: `roblox-ability-and-tool-system`
-  - Eye-comfort exposure, Bloom & Domain skies: `roblox-lighting-and-atmosphere`
-  - Hitboxes, knockback, hitstop & skill sync: `roblox-combat-and-hitboxes`
-  - Client-Server security, `--!strict` Luau & remotes: `roblox-architecture-and-netcode`
-  - Responsive UI/HUD & multi-device checks: `roblox-ui-and-hud`
-  - Automated playtesting & profiling: `roblox-qa-and-profiling`
+  - **Team Orchestration & Single-Source-of-Truth `.luau`:** `roblox-studio-squad` *(v7)*
+  - **Frame-by-Frame Ref Spec & Side-by-Side Diff (`ref_tools.ps1`):** `roblox-reference-analysis` *(v6 — MANDATORY before Ref-based VFX/Anim)*
+  - **Low-Poly 3D & UV Meshes (Blender — Ready Optional Path):** `roblox-lowpoly-blender`
+  - **Procedural Maps & Craft-Isolate-Composite VFX:** `roblox-map-and-vfx` *(v6)*
+  - **3-Tier AI/Video Animation & Anatomical Clamps:** `roblox-pro-animation` *(v7)*
+  - **Cutscenes, FOV Camera Framing & Impact Frames:** `roblox-cinematics-and-camera`
+  - **3-Layer Anime SFX & Spatial Audio:** `roblox-sfx-and-audio`
+  - **Equippable Tools, Grip Math & Ability Hotbars:** `roblox-ability-and-tool-system`
+  - **Eye-Comfort Exposure, Bloom Isolation & Domain Skies:** `roblox-lighting-and-atmosphere`
+  - **Hitboxes, Knockback, Hitstop & Skill Sync:** `roblox-combat-and-hitboxes`
+  - **Client-Server Security, `--!strict` Luau & Remotes:** `roblox-architecture-and-netcode`
+  - **Responsive UI/HUD & Multi-Device Checks:** `roblox-ui-and-hud`
+  - **Automated Playtesting & Motion Audit:** `roblox-qa-and-profiling` *(v5)*
 
-## 4. Safe Script Editing, Chunked Execution & Undo Safety
-- **Scripts:** Always inspect existing scripts with `script_read` before editing, and apply targeted atomic edits with `multi_edit(datamodel_type="Edit", ...)` instead of blind overwrites.
-- **Undo Safety (`ChangeHistoryService`):** Wrap every `execute_luau` call that creates, moves, or mutates Studio instances inside `ChangeHistoryService:TryBeginRecording()` and `FinishRecording()` so the user can undo the entire AI operation with a single `Ctrl+Z`.
-- **Chunked Yielding (Prevent Studio Freeze / MCP Timeout):** `execute_luau` runs on Studio's main thread. For heavy loops or bulk instance creation (>500 instances, procedural maps, terrain), build each chunk in a container outside the DataModel, parent that small chunk, and call `task.wait()` once per chunk (never per item, and never parent one giant unyielding subtree at once).
-- **Creator Store Sanitization & Cross-Owner Consent:**
-  - Before calling `insert_asset` on an inventory result whose `creatorId` differs from `context.creatorId`, ask the user for explicit consent.
-  - Always insert untrusted Creator Store models into `Workspace._VFX_Staging` (or a temporary staging folder) via `parentPath="game.Workspace._VFX_Staging"` and **immediately destroy all `LuaSourceContainer` descendants** (`Script`, `LocalScript`, untrusted `ModuleScript`) before moving visual instances into production folders.
+## 4. Safe Script Deployment, Undo Guard & Creator Store Sanitization
 
-## 5. Mandatory Self-Verification Loop, Hotkey Audit & ContentId Gate
-After running Luau builders, editing scripts, or assembling maps/VFX/UI/animations:
-1. **Pre-Bind Hotkey Conflict Audit:** Before binding any `Enum.KeyCode` (`Q`, `E`, `R`, `F`, etc.), run `script_grep` on `StarterPlayerScripts` to verify no existing skill uses that key — or prefer an equippable `StarterPack` `Tool` (`tool.Activated`) to eliminate hotkey collisions completely.
-2. **Console & ContentId Audit Gate:** Call `get_console_output` (or `get_runtime_logs` during playtest) to confirm **zero** syntax/runtime errors AND **zero** `ContentId ... failed due to: Asset type does not match requested type` (raw Decal IDs) or `Requester does not have permission for Asset` (private Store meshes). Immediately remove or replace any failing asset ID before finishing.
-3. **Edit-Mode `require()` Cache & Particle Calibration Wait:**
-   - When re-testing an edited `ModuleScript` in Edit mode via `execute_luau`, clone it to a temporary sibling before calling `require()` (and destroy the clone afterward) so Studio's `require()` cache never serves stale code.
-   - Before calling `screen_capture` on live `ParticleEmitter`s, explicitly aim `workspace.CurrentCamera.CFrame` at the target AND yield `task.wait(1.0–1.4)` so Studio simulates and renders all volumetric particles cleanly.
-4. **v5 Component Isolation Lab & Live Playtest Video Audit Gate (Zero Edit-Mode Blindness!):**
-   - **Component Isolation (`Workspace._VFX_Lab`):** Before compositing multi-layer VFX, stage and `screen_capture` each crafted piece **individually** (Explosion Core, Smooth Shockwave, Translucent Wind, Crater) and verify against the `ffmpeg` Reference Contact Sheet. Reject and re-craft any noisy, blocky, or fake piece before compositing.
-   - **Live Playtest Motion Audit:** For every Hero Skill / Animation, enter real Play Mode (`start_stop_play(is_start=true)`), trigger the skill, record with **`Roblox_Studio:video_capture(datamodel_type="Client", is_start=true/false)`**, extract an **8-frame 4×2 strip via `ffmpeg`**, and visually inspect **every frame** via `read_file` to confirm natural limb anatomy, zero clutter, and accurate timing.
-   - UI across screen sizes: `capture_device_matrix` (`roblox-studio`).
-5. Never claim a Studio change is complete without verifying console output, isolated VFX components, and live Playtest motion.
+- **Full-Source Deployment Over Fragile `string.gsub`:** Prefer authoring `.luau` files in `e:\boring\roblox_src\` and writing full `ModuleScript.Source` cleanly (avoids `%` escape crashes in `string.gsub`). For targeted edits to existing scripts, use `script_read` + `multi_edit`.
+- **Safe Undo Guard (`ChangeHistoryService`):** `TryBeginRecording()` may return `nil` if a recording is already open. Always guard:
+  ```lua
+  local rec = CHS:TryBeginRecording("ActionName")
+  -- ... mutations ...
+  if rec then CHS:FinishRecording(rec, Enum.FinishRecordingOperation.Commit) end
+  ```
+- **Chunked Yielding (>500 instances):** Build in chunks outside DataModel, parent each chunk, and `task.wait()` once per chunk.
+- **Creator Store Sanitization:** Stage untrusted inserts in `Workspace._VFX_Staging` and immediately destroy every `LuaSourceContainer` descendant before moving visual assets.
+
+## 5. Mandatory Verification Gates (Zero Self-Praise & Zero Edit-Mode Blindness!)
+
+1. **Pre-Bind Hotkey Audit:** Prefer equippable `StarterPack` `Tool`s (`tool.Activated`) to eliminate hotkey collisions.
+2. **Console & ContentId Audit Gate:** Confirm **zero** script errors and **zero** `ContentId ... failed due to:` errors in `get_console_output`.
+3. **Single-Source-of-Truth `_VFX_Lab` + `ref_tools.ps1 hstack` + `ref-match-judge` (`>= 8.5 / 10`):**
+   - Stage `ActX.Render()` (the EXACT live module, never downgraded!), aim `CurrentCamera` + `task.wait(1.0–1.4)`, `screen_capture`, stack `[REF | OURS]` via `e:\boring\.agents\scripts\ref_tools.ps1 hstack`, and pass the zero-praise `ref-match-judge` subagent (`>= 8.5 / 10`) before locking each Act.
+4. **Zero-Idle `video_capture` Playtest Audit:**
+   - Position the player cleanly first, then call `video_capture(datamodel_type="Client", is_start=true)` **immediately before firing the skill** so zero seconds of the 30s rolling buffer are wasted on idle pre-roll.
+   - Extract audit strips using `ref_tools.ps1 strip -StartSec <t>` (including a close-up character animation pass) and verify both motion and `CameraType = Custom` / `Anchored = false` restoration.
+5. **Video-to-Animation Staging (`e:\boring\mcp_uploads\`):**
+   - Place `.mp4`/`.mov` reference clips in `e:\boring\mcp_uploads\` (configured in Studio → Assistant Settings → MCP Permissions → Approved Upload Directories) for `generate_animation_from_video`.
